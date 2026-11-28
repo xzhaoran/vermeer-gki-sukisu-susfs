@@ -157,8 +157,6 @@ SukiSU-Nova + SUSFS + HyperOS A16 组合上会**卡死开机**（`nm module load
 
 - `boot.img` 里的 AVB boot-signature 是旧的（自编译内核无厂商签名），**必须保持 AVB 校验关闭**；
   系统 OTA 会失败，升级前先刷回原厂 boot。
-- 解锁 BL 后 `ro.boot.verifiedbootstate=orange`，这是系统级状态，内核改不了；
-  Play Integrity 硬件级验证需要 PIF/TrickyStore 之类的方案。
 - **BBG 是默认拒绝**：su 派生的进程对块设备的写入会被 `EPERM`（系统内 `dd` 备份/恢复会失败；
   fastboot 刷机不受影响）。需要时见 `security/baseband-guard/baseband_guard.h` 的 `allowlist_names[]`。
 - 只替换内核，未替换 `vendor_dlkm` 模块；若某机型的原厂模块对 CRC 敏感，需要一并替换。
