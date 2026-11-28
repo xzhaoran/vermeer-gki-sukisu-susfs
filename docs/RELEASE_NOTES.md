@@ -1,3 +1,60 @@
+# v1.1.0 — 内核 #13（NoMount 内置 + BBG + 网络/文件系统增强）
+
+面向 **Redmi K70（vermeer / SM8550）**，在同一 ACK 提交、同一版本串上继续增量。
+
+## 相比 v1.0.0 新增
+
+### 内核（#12）
+
+- **SUSFS Ptrace Leak Fix**：上游 `gki_ptrace.patch`，堵 `PTRACE_GETEVENTMSG` 返回过期 PID 的信息泄露
+- **BBR**：`CONFIG_TCP_CONG_ADVANCED` + `CONFIG_TCP_CONG_BBR` + `CONFIG_DEFAULT_BBR`（默认拥塞控制）
+- **CAKE**：`CONFIG_NET_SCH_CAKE`
+- **IPSet**：`CONFIG_IP_SET`
+- **DAMON**：`CONFIG_DAMON_VADDR` + `CONFIG_DAMON_DBGFS`（此前只有 core，等于没启用）
+
+### 内核（#13）
+
+- **NoMount v2.3.1（builtin）**：`fs/nomount` + `CONFIG_NOMOUNT=y`，纯 VFS 路径重定向，注入不产生任何挂载
+- **Baseband Guard（LSM）**：`CONFIG_BBG=y`，`CONFIG_LSM` 追加 `baseband_guard`（放在 `selinux` 之后）
+- **CIFS/SMB 客户端**：`CONFIG_CIFS=y` + XATTR/POSIX + `NLS_UTF8`
+
+## 文件
+
+| 文件 | 说明 | SHA256 |
+|---|---|---|
+| `boot-vermeer-13-kpm.img` | **推荐**，含 KPM 注入，刷 b 槽 | `3df475e8588560f050379b1178d921c3cd0639188d7e437c163ca3ee6ed2cdac` |
+| `boot-vermeer-13.img` | 不含 KPM 的干净镜像 | `902966f4048d08aa62a451d4a1e5b2c5095994c0b07d89215e51aec7118b389f` |
+| `Image-13` | 裸内核（无 kpimg） | `f86ad6cf9a02b0e4e28ebaf2df17641a9da1216e695a786628accb275fb516ac` |
+
+## 刷入
+
+```bat
+fastboot --disable-verity --disable-verification flash vbmeta_b vbmeta.img   :: 仅首次
+fastboot flash boot_b boot-vermeer-13-kpm.img
+fastboot --set-active=b
+fastboot reboot
+```
+
+回滚：`fastboot --set-active=a`（a 槽保留旧镜像）或重刷 v1.0.0 的 `*-kpm.img`。
+
+## 已验证
+
+- 406 个原厂 `vendor_dlkm` 模块全部加载；KPM `3584 (19:40:23 Oct 26 2026)`
+- `tcp_congestion_control` = `bbr`；`tc qdisc add dev lo root cake` 成功
+- `/sys/kernel/debug/damon/` 有 `attrs / kdamond_pid / monitor_on / schemes` 等节点
+- `/proc/filesystems` 含 `nodev cifs`
+- BBG 拦截实测：非信任进程写块设备 → `EPERM`，dmesg 有 `baseband_guard: deny write to protected partition`
+- NoMount：`/odm/firmware` 下 248 个振动音效文件、APEX 证书目录等全部走 VFS 注入，`/proc/self/mountinfo` 对应行数为 0
+
+## 已知限制
+
+- **不要安装 NoMount 官方 metamodule**：会在 `post-fs-data` 阶段死锁导致卡开机，详见 `docs/NOMOUNT.md`
+- BBG 默认拒绝 su 派生进程写块设备：系统内 `dd` 备份/恢复会失败（fastboot 不受影响）
+- AVB 校验必须保持关闭；OTA 会失败
+- 升级本项目内核后需要重新注入 kpimg，否则 KPM 变回「不支持」
+
+---
+
 # v1.0.0 — vermeer GKI 5.15.194（SukiSU-Nova + SUSFS + KPM）
 
 首个公开版本，面向 **Redmi K70（vermeer / SM8550）**，基于与官方同源的 GKI 内核构建。
@@ -13,39 +70,16 @@
 ## 功能
 
 - **SukiSU-Nova**（`builtin` 分支 `4bec532`，GKI 内置模式）
-- **SUSFS v2.4.0**：SUS_PATH / SUS_MOUNT / SUS_KSTAT / SUS_MAP / OPEN_REDIRECT / SPOOF_UNAME /
-  SPOOF_CMDLINE_OR_BOOTCONFIG / HIDE_KSU_SUSFS_SYMBOLS / PRIORITY_UID_FILTER / ENABLE_LOG
+- **SUSFS v2.4.0** 全功能
 - **KPM**：已注入 `kpimg`（superkey `123`）
-- **AVC 日志伪装**：默认开启，可在管理器「设置 → AVC 日志伪装」自由开关
+- **AVC 日志伪装**：默认开启，可自由开关
 - 原厂 `vendor_dlkm` 模块无需替换（实测 406 个模块全部加载）
 
 ## 文件
 
 | 文件 | 说明 | SHA256 |
 |---|---|---|
-| `boot-vermeer-sukisu-susfs-kpm.img` | **推荐**，含 KPM 注入，`fastboot flash boot_b` | `eb4827903d2452079e5a10ad8e9259f81bf79a5d9cb485eb7beb93cc79d57791` |
+| `boot-vermeer-sukisu-susfs-kpm.img` | **推荐**，含 KPM 注入 | `eb4827903d2452079e5a10ad8e9259f81bf79a5d9cb485eb7beb93cc79d57791` |
 | `boot-vermeer-sukisu-susfs.img` | 不含 KPM 的干净镜像 | `53e934f18f99b7f44b468cf58641769569f29410c0ecf2d9255bc70de7df0a97` |
-| `AnyKernel3-vermeer-sukisu-susfs.zip` | 卡刷包（内核同 Image，**不含** kpimg） | `46ca81150cc74e49f62ba1ec45057eb06b5d3ae9147fe1b560f3e838fa528710` |
+| `AnyKernel3-vermeer-sukisu-susfs.zip` | 卡刷包（**不含** kpimg） | `46ca81150cc74e49f62ba1ec45057eb06b5d3ae9147fe1b560f3e838fa528710` |
 | `Image` | 裸内核 | `640f87a501adbf56de27d5539fc0d385396428ba21d03571beec2b37f4a6eea0` |
-
-## 刷入
-
-```bat
-fastboot --disable-verity --disable-verification flash vbmeta_b vbmeta.img   :: 仅首次
-fastboot flash boot_b boot-vermeer-sukisu-susfs-kpm.img
-fastboot reboot
-```
-
-回滚：
-
-```bat
-fastboot flash boot_b boot.img
-fastboot flash vbmeta_b vbmeta.img
-```
-
-## 已知限制
-
-- 只换内核，未换 `vendor_dlkm` 模块；
-- AVB 校验必须保持关闭（自编译内核无厂商签名），OTA 会失败；
-- 刷不带 kpimg 的镜像会让 KPM 变回「内核不支持」，需要重新 `./build/inject-kpm.sh`；
-- 解锁 BL 的 `verifiedbootstate=orange` 无法通过内核改变。
