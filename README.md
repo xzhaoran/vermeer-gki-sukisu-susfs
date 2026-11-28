@@ -3,7 +3,8 @@
 中文 | [English](README.en.md)
 
 Redmi K70（`vermeer` / SM8550）的 **GKI 5.15.194** 自编译内核：
-**SukiSU-Nova（内置 root）+ SUSFS + KPM（KernelPatch）**，只替换内核、保留原厂 `vendor_dlkm` 模块。
+**SukiSU-Nova（内置 root）+ SUSFS + NoMount + Baseband Guard + KPM（KernelPatch）**，
+只替换内核、保留原厂 `vendor_dlkm` 模块。
 
 > 本项目基于 Google AOSP ACK：`kernel/common` 分支 `android13-5.15`，提交 `f4321180a397`
 > —— 与 Redmi K70 原厂 `boot.img` 内的内核是**同一个提交**。
@@ -19,6 +20,12 @@ Redmi K70（`vermeer` / SM8550）的 **GKI 5.15.194** 自编译内核：
 | 内核版本 | `5.15.194-android13-8-00019-gf4321180a397-ab15212794`，vermagic 与原厂逐字一致 |
 | SukiSU-Nova | `builtin` 分支，`CONFIG_KSU=y`，管理器显示 **GKI 模式** |
 | SUSFS v2.4.0 | `SUS_PATH` / `SUS_MOUNT` / `SUS_KSTAT` / `SUS_MAP` / `OPEN_REDIRECT` / `SPOOF_UNAME` / `SPOOF_CMDLINE_OR_BOOTCONFIG` / `HIDE_KSU_SUSFS_SYMBOLS` / `PRIORITY_UID_FILTER` / `ENABLE_LOG` 全开 |
+| SUSFS Ptrace Leak Fix | 上游 `gki_ptrace.patch`：堵 `PTRACE_GETEVENTMSG` 返回过期（zygote）PID 的信息泄露 |
+| NoMount v2.3.1（内置） | 纯 VFS 层路径重定向：注入模块文件**不产生任何挂载**，`/proc/mounts` 干净；只读 `erofs` 分区也能"写入" |
+| Baseband Guard (BBG) | 轻量 LSM，默认拒绝非信任进程对块设备的写/危险 ioctl，降低误刷/恶意格式化关键分区的风险 |
+| 网络 | **BBR**（默认拥塞控制）/ **CAKE** / **IPSet** / WireGuard / TUN / fq_codel |
+| 内存/观测 | **DAMON**（`VADDR` + `DBGFS`）/ MGLRU / PSI / zram(zstd) |
+| 文件系统 | **CIFS/SMB 客户端**（内置）/ F2FS 压缩 / EROFS / overlayfs / fs-verity |
 | KPM | `CONFIG_KPM=y` + `kpimg` 注入（`kptools -p -s 123`） |
 | AVC 日志伪装 | 默认开启，且可在管理器「设置 → AVC 日志伪装」自由开关 |
 | 原厂模块兼容 | 只替换 boot 里的 kernel，`vendor_dlkm` 的 406 个模块全部正常加载 |
@@ -36,8 +43,9 @@ Redmi K70（`vermeer` / SM8550）的 **GKI 5.15.194** 自编译内核：
 :: 首次从原厂系统过来：关闭 AVB 校验（只需一次）
 fastboot --disable-verity --disable-verification flash vbmeta vbmeta.img
 
-:: 刷内核（当前槽位是 b）
-fastboot flash boot_b boot-vermeer-sukisu-susfs-kpm.img
+:: 刷内核到 b 槽（先用 getvar current-slot 确认）
+fastboot flash boot_b boot-vermeer-13-kpm.img
+fastboot --set-active=b
 fastboot reboot
 ```
 
@@ -49,7 +57,7 @@ fastboot reboot
 需要 Linux 或 WSL2（Ubuntu 22.04+ 均可），约 30 GB 磁盘、12 GB 内存、联网。
 
 ```bash
-git clone https://github.com/<you>/vermeer-gki-sukisu-susfs.git
+git clone https://github.com/xzhaoran/vermeer-gki-sukisu-susfs.git
 cd vermeer-gki-sukisu-susfs
 
 ./build/build.sh                                  # 拉源码/工具链 → 打补丁 → 编译 Image
@@ -57,16 +65,22 @@ cd vermeer-gki-sukisu-susfs
 ./build/inject-kpm.sh release/boot-vermeer-sukisu-susfs.img /path/to/SukiSU-Nova.apk
 ```
 
+可选增量：
+
+```bash
+./build/nomount.sh    # 把 NoMount 内置进内核（fs/nomount + CONFIG_NOMOUNT=y）
+./build/bbg.sh        # 集成 Baseband Guard（security/baseband-guard + CONFIG_LSM）
+```
+
 产物在 `.work/` 与 `release/`。
 
-### 发布产物（v1.0.0）
+### 发布产物（v1.1.0，内核 #13）
 
 | 文件 | SHA256 |
 |---|---|
-| `boot-vermeer-sukisu-susfs-kpm.img` | `eb4827903d2452079e5a10ad8e9259f81bf79a5d9cb485eb7beb93cc79d57791` |
-| `boot-vermeer-sukisu-susfs.img` | `53e934f18f99b7f44b468cf58641769569f29410c0ecf2d9255bc70de7df0a97` |
-| `AnyKernel3-vermeer-sukisu-susfs.zip` | `46ca81150cc74e49f62ba1ec45057eb06b5d3ae9147fe1b560f3e838fa528710` |
-| `Image` | `640f87a501adbf56de27d5539fc0d385396428ba21d03571beec2b37f4a6eea0` |
+| `boot-vermeer-13-kpm.img` | `3df475e8588560f050379b1178d921c3cd0639188d7e437c163ca3ee6ed2cdac` |
+| `boot-vermeer-13.img` | `902966f4048d08aa62a451d4a1e5b2c5095994c0b07d89215e51aec7118b389f` |
+| `Image-13` | `f86ad6cf9a02b0e4e28ebaf2df17641a9da1216e695a786628accb275fb516ac` |
 
 发布镜像使用 `KBUILD_BUILD_USER=android`、`KBUILD_BUILD_HOST=build` 构建，内核字符串里不含构建者个人信息。
 
@@ -78,6 +92,9 @@ cd vermeer-gki-sukisu-susfs
 build/build.sh              一键编译（下载 → 打补丁 → 配置 → 编译）
 build/package.sh            重打包 boot.img、生成 AnyKernel3 zip
 build/inject-kpm.sh         通过 adb 在手机上用 kptools 注入 kpimg
+build/nomount.sh            把 NoMount 集成进内核源码树并开启 CONFIG_NOMOUNT
+build/bbg.sh                集成 Baseband Guard LSM（含 CONFIG_LSM 顺序）
+build/nomount-service.sh    开机用 NoMount 规则注入模块文件（service 阶段）
 build/fragment.config       在 gki_defconfig 之上追加的配置项
 build/patch_avc_compat.py   AVC 日志伪装的 feature 兼容补丁（见「设计说明」）
 tools/repack_boot.py        boot.img 重打包（内置自校验）
@@ -86,6 +103,8 @@ anykernel3/anykernel.sh     AnyKernel3 配置（vermeer 适配）
 docs/FLASH.md               刷机步骤与回滚
 docs/TROUBLESHOOTING.md     踩过的坑与排查方法
 docs/KPM.md                 KPM 的注入原理与重打流程
+docs/NOMOUNT.md             NoMount 集成、开机规则注入与 UID 隔离
+docs/FEATURES.md            v1.1.0 新增内核配置项一览与取舍
 ```
 
 ---
@@ -125,6 +144,13 @@ GKI 2.0 的 ABI 是稳定的：同 `gki_defconfig` + 同编译器 + 同版本字
 由管理器把 `kpimg` 以二进制形式注入 boot 镜像。所以每次重编内核都要重打一次补丁，
 详见 [docs/KPM.md](docs/KPM.md)。
 
+### 5. NoMount 不要用官方 metamodule
+
+NoMount 的**metamodule** 会在 `post-fs-data` 阶段接管全部模块挂载，在本机
+SukiSU-Nova + SUSFS + HyperOS A16 组合上会**卡死开机**（`nm module load` 在该阶段死锁，
+连 adbd 都起不来）。本项目改用「内核内置 + `service.d` 里逐条 `nm rule add`」，
+实测重启不失效且不卡开机。详见 [docs/NOMOUNT.md](docs/NOMOUNT.md)。
+
 ---
 
 ## 已知限制
@@ -133,6 +159,8 @@ GKI 2.0 的 ABI 是稳定的：同 `gki_defconfig` + 同编译器 + 同版本字
   系统 OTA 会失败，升级前先刷回原厂 boot。
 - 解锁 BL 后 `ro.boot.verifiedbootstate=orange`，这是系统级状态，内核改不了；
   Play Integrity 硬件级验证需要 PIF/TrickyStore 之类的方案。
+- **BBG 是默认拒绝**：su 派生的进程对块设备的写入会被 `EPERM`（系统内 `dd` 备份/恢复会失败；
+  fastboot 刷机不受影响）。需要时见 `security/baseband-guard/baseband_guard.h` 的 `allowlist_names[]`。
 - 只替换内核，未替换 `vendor_dlkm` 模块；若某机型的原厂模块对 CRC 敏感，需要一并替换。
 - KPM 的 superkey 使用 KernelPatch 默认值 `123`（见 `docs/KPM.md`，可自行修改）。
 
@@ -143,6 +171,9 @@ GKI 2.0 的 ABI 是稳定的：同 `gki_defconfig` + 同编译器 + 同版本字
 - [Google AOSP common kernel](https://android.googlesource.com/kernel/common)（GPL-2.0）
 - [SukiSU-Nova](https://github.com/SukiSU-Nova/SukiSU-Nova)（GPL-3.0）
 - [SUSFS / susfs4ksu](https://gitlab.com/simonpunk/susfs4ksu)（GPL-2.0）
+- [NoMount](https://github.com/maxsteeel/nomount)（GPL-2.0）
+- [Baseband-guard](https://github.com/vc-teahouse/Baseband-guard)（GPL-2.0）
+- [WildKernels/kernel_patches](https://github.com/WildKernels/kernel_patches)（ptrace leak fix）
 - [KernelPatch](https://github.com/bmax121/KernelPatch)（GPL-2.0）
 - [AnyKernel3](https://github.com/osm0sis/AnyKernel3)（GPL-2.0）
 
