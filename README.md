@@ -12,7 +12,7 @@
 > - ✅ **只用** [`addon/nomount/dist/NoMount-vermeer-2.3.1.zip`](addon/nomount/dist/NoMount-vermeer-2.3.1.zip)
 >   （SHA256 `d40d59f158e21ea78d15a53ef479e11a408083fe111a3fbc6f5c37c65d6e62de`）。
 >   它移除了 metamodule、移除了 `chmod`、修好了安装脚本，并且注入过程有限时保护。
-> - 安装：KernelSU 管理器安装该 zip → 重启；内核需已内置 `CONFIG_NOMOUNT=y`（本仓库 v1.1.0 的 #13 内核满足）。
+> - 安装：KernelSU 管理器安装该 zip → 重启；内核需已内置 `CONFIG_NOMOUNT=y`（本仓库 v1.2.0 内核满足）。
 > - 出问题恢复：开机时连按音量键 **3 次** 进 KernelSU 安全模式。
 >
 > 详细说明：[`docs/NOMOUNT.md`](docs/NOMOUNT.md) · [`addon/nomount/README.md`](addon/nomount/README.md)
@@ -25,6 +25,11 @@ Redmi K70（`vermeer` / SM8550）的 **GKI 5.15.194** 自编译内核：
 > —— 与 Redmi K70 原厂 `boot.img` 内的内核是**同一个提交**。
 > 内核版本字符串保持与官方一致：
 > `5.15.194-android13-8-00019-gf4321180a397-ab15212794`
+
+> 当前版本 **v1.2.0**：内核代码与 v1.1.0 相同，构建标识固定为原厂值
+> （`build-user@build-host`、`#1`、`Wed Apr 15 01:39:41 UTC 2026`），
+> 因此 `uname -v`、`/proc/version`、`/proc/sys/kernel/version` 与官方
+> `OS3.0.308.0.WNKCNXM` 的 `boot.img` 逐字节一致。
 
 ---
 
@@ -59,7 +64,7 @@ Redmi K70（`vermeer` / SM8550）的 **GKI 5.15.194** 自编译内核：
 fastboot --disable-verity --disable-verification flash vbmeta vbmeta.img
 
 :: 刷内核到 b 槽（先用 getvar current-slot 确认）
-fastboot flash boot_b boot-vermeer-13-kpm.img
+fastboot flash boot_b boot-vermeer-308-kpm.img
 fastboot --set-active=b
 fastboot reboot
 ```
@@ -89,15 +94,15 @@ cd vermeer-gki-sukisu-susfs
 
 产物在 `.work/` 与 `release/`。
 
-### 发布产物（v1.1.0，内核 #13）
+### 发布产物（v1.2.0）
 
-| 文件 | SHA256 |
-|---|---|
-| `boot-vermeer-13-kpm.img` | `3df475e8588560f050379b1178d921c3cd0639188d7e437c163ca3ee6ed2cdac` |
-| `boot-vermeer-13.img` | `902966f4048d08aa62a451d4a1e5b2c5095994c0b07d89215e51aec7118b389f` |
-| `Image-13` | `f86ad6cf9a02b0e4e28ebaf2df17641a9da1216e695a786628accb275fb516ac` |
+| 文件 | 说明 | SHA256 |
+|---|---|---|
+| `boot-vermeer-308-kpm.img` | **推荐**，含 KPM 注入 | `1a4b03b500c06c25a45e551735bc1b9ae3ddf767def70a59f5beab266fa7dcd5` |
+| `boot-vermeer-308.img` | 不含 KPM 的干净镜像 | `f7855cab352e58ef66aa28ad15a6c0b0149c3e5c6a2c8d946e634d7a6464ab3b` |
+| `Image-308` | 裸内核（无 kpimg） | `424358859f1ea49793d2e9adb885c34ff9449d782f26a23a2f6143d494730130` |
 
-发布镜像使用 `KBUILD_BUILD_USER=android`、`KBUILD_BUILD_HOST=build` 构建，内核字符串里不含构建者个人信息。
+发布镜像按原厂构建标识编译：`KBUILD_BUILD_USER=build-user`、`KBUILD_BUILD_HOST=build-host`、`KBUILD_BUILD_VERSION=1`、`KBUILD_BUILD_TIMESTAMP="Wed Apr 15 01:39:41 UTC 2026"`，因此 `uname -v`、`/proc/version`、`/proc/sys/kernel/version` 与官方 `OS3.0.308.0.WNKCNXM` 的 `boot.img` 逐字一致，同时仍不含构建者个人信息。历史版本见 [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md)。
 
 ---
 
