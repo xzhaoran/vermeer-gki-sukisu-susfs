@@ -26,8 +26,13 @@ SUKISU_URL=https://github.com/SukiSU-Nova/SukiSU-Nova
 SUKISU_REF=4bec532d          # builtin 分支 2026-11-16，本项目验证过的提交
 
 LOCALVERSION="-android13-8-00019-gf4321180a397-ab15212794"
-KBUILD_USER=${KBUILD_USER:-android}
-KBUILD_HOST=${KBUILD_HOST:-build}
+# Reproduce the vendor kernel banner byte-for-byte so `uname` and
+# /proc/version are indistinguishable from the stock image (anti-cheat checks
+# compare them against the ROM baseline and cross-check for spoofing).
+KBUILD_USER=${KBUILD_USER:-build-user}
+KBUILD_HOST=${KBUILD_HOST:-build-host}
+KBUILD_VERSION=${KBUILD_VERSION:-1}
+KBUILD_TIMESTAMP=${KBUILD_TIMESTAMP:-"Wed Apr 15 01:39:41 UTC 2026"}
 
 KC="$WORK/kernel"            # kernel/common tree (repo root == common/)
 KS="$WORK/KernelSU"
@@ -183,6 +188,7 @@ REL=$(PATH="$CLANG/bin:$PATH" "${MK[@]}" -s kernelrelease)
 log "building Image (jobs=$JOBS)"
 PATH="$CLANG/bin:$PATH" "${MK[@]}" -j"$JOBS" \
   KBUILD_BUILD_USER="$KBUILD_USER" KBUILD_BUILD_HOST="$KBUILD_HOST" \
+  KBUILD_BUILD_VERSION="$KBUILD_VERSION" KBUILD_BUILD_TIMESTAMP="$KBUILD_TIMESTAMP" \
   Image > "$WORK/build.log" 2>&1 || {
     grep -nE 'error:|Error [0-9]|fatal error' "$WORK/build.log" | tail -30 || true
     tail -40 "$WORK/build.log"
