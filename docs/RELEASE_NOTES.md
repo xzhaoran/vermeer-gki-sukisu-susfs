@@ -1,3 +1,51 @@
+# v1.2.0 — 构建串对齐原厂（一致性检测）
+
+面向 **Redmi K70（vermeer / SM8550）**。内核代码与 v1.1.0 的 #16 相同，只改构建标识。
+
+## 动机
+
+部分检测（如「春秋检测」）读取 `uname` 的版本字符串/构建时间，与预设基线比对，
+并做一致性交叉校验（`uname` ↔ `/proc/version` ↔ `/proc/sys/kernel/version`）。
+SUSFS 的 `SPOOF_UNAME` 只钩 `newuname` 系统调用，`/proc/version` 与 `/proc/sys/kernel/version`
+仍是真实构建串，于是出现「`uname` 已伪装、一致性判定仍失败」。本版把构建串直接编译成原厂值。
+
+## 变更
+
+`build/build.sh` 固定：
+
+- `KBUILD_BUILD_USER=build-user`
+- `KBUILD_BUILD_HOST=build-host`
+- `KBUILD_BUILD_VERSION=1`
+- `KBUILD_BUILD_TIMESTAMP="Wed Apr 15 01:39:41 UTC 2026"`
+
+结果：`uname -v`、`/proc/version`、`/proc/sys/kernel/version` 与官方
+`OS3.0.308.0.WNKCNXM` 的 `boot.img` 一致（linux_banner 305 字节完全相同，逐字节比对通过）。
+
+其余不变：SukiSU-Nova builtin、SUSFS v2.4.0、KPM（kpimg 注入）、406 个 vendor_dlkm 模块。
+
+## 文件
+
+| 文件 | 说明 | SHA256 |
+|---|---|---|
+| `boot-vermeer-308-kpm.img` | **推荐**，含 KPM 注入 | `1a4b03b500c06c25a45e551735bc1b9ae3ddf767def70a59f5beab266fa7dcd5` |
+| `boot-vermeer-308.img` | 不含 KPM 的干净镜像 | `f7855cab352e58ef66aa28ad15a6c0b0149c3e5c6a2c8d946e634d7a6464ab3b` |
+| `Image-308` | 裸内核（无 kpimg） | `424358859f1ea49793d2e9adb885c34ff9449d782f26a23a2f6143d494730130` |
+
+## 已验证
+
+- `uname -a` → `... #1 SMP PREEMPT Wed Apr 15 01:39:41 UTC 2026`
+- `/proc/version` 与官方 `boot.img` 的 linux_banner 逐字节相同（305 B）
+- `/proc/sys/kernel/version` → `#1 SMP PREEMPT Wed Apr 15 01:39:41 UTC 2026`
+- 406 个 `vendor_dlkm` 模块加载；KPM `3584 (19:40:23 Oct 26 2026)`；SUSFS `v2.4.0`
+
+## 已知限制
+
+- 字符串已与官方一致，但**解锁 BL** 的 `ro.boot.verifiedbootstate=orange`、KSU/SUSFS 痕迹等
+  仍可能被其它判据检出。
+- AVB 必须保持关闭；OTA 会失败；升级内核后需重新注入 kpimg。
+
+---
+
 # v1.1.0 — 内核 #13（NoMount 内置 + BBG + 网络/文件系统增强）
 
 面向 **Redmi K70（vermeer / SM8550）**，在同一 ACK 提交、同一版本串上继续增量。
