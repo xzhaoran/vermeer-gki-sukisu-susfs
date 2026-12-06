@@ -2,6 +2,21 @@
 
 中文 | [English](README.en.md)
 
+> ## ⚠️ NoMount：不要用上游原版，必须用本仓库的适配版
+>
+> - ❌ **不要**安装上游 [maxsteeel/nomount](https://github.com/maxsteeel/nomount) 的官方模块（metamodule）。
+>   在本内核（SukiSU-Nova + SUSFS + HyperOS A16）上它会在 `post-fs-data` 阶段卡死：**卡在开机 logo，adb 都起不来**。
+> - ❌ **不要**用任何早期打包的 NoMount 包（`v2.3.1-vermeer1`、`r2` 旧包）。它们带
+>   `chmod /proc/config.gz`，会让 Android 16 的 system_server 读不到内核配置而 `CHECK` abort，
+>   **system_server 反复重启 → 卡开机**。
+> - ✅ **只用** [`addon/nomount/dist/NoMount-vermeer-2.3.1.zip`](addon/nomount/dist/NoMount-vermeer-2.3.1.zip)
+>   （SHA256 `d40d59f158e21ea78d15a53ef479e11a408083fe111a3fbc6f5c37c65d6e62de`）。
+>   它移除了 metamodule、移除了 `chmod`、修好了安装脚本，并且注入过程有限时保护。
+> - 安装：KernelSU 管理器安装该 zip → 重启；内核需已内置 `CONFIG_NOMOUNT=y`（本仓库 v1.1.0 的 #13 内核满足）。
+> - 出问题恢复：开机时连按音量键 **3 次** 进 KernelSU 安全模式。
+>
+> 详细说明：[`docs/NOMOUNT.md`](docs/NOMOUNT.md) · [`addon/nomount/README.md`](addon/nomount/README.md)
+
 Redmi K70（`vermeer` / SM8550）的 **GKI 5.15.194** 自编译内核：
 **SukiSU-Nova（内置 root）+ SUSFS + NoMount + Baseband Guard + KPM（KernelPatch）**，
 只替换内核、保留原厂 `vendor_dlkm` 模块。

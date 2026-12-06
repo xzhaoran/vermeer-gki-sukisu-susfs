@@ -2,6 +2,23 @@
 
 [中文说明](README.md) | English
 
+> ## ⚠️ NoMount: do NOT use the upstream module — use the adapted build in this repo
+>
+> - ❌ Do **not** install the upstream [maxsteeel/nomount](https://github.com/maxsteeel/nomount) metamodule.
+>   On this kernel (SukiSU-Nova + SUSFS + HyperOS A16) it deadlocks in `post-fs-data`:
+>   **boot hangs at the logo, adb never comes up**.
+> - ❌ Do **not** use any earlier packaged NoMount build (`v2.3.1-vermeer1`, the old `r2` zip).
+>   They contain `chmod /proc/config.gz`, which makes Android 16's system_server abort with a native
+>   `CHECK` when it cannot read the kernel config — **system_server crash loop, boot logo hang**.
+> - ✅ Use only [`addon/nomount/dist/NoMount-vermeer-2.3.1.zip`](addon/nomount/dist/NoMount-vermeer-2.3.1.zip)
+>   (SHA256 `d40d59f158e21ea78d15a53ef479e11a408083fe111a3fbc6f5c37c65d6e62de`). It drops the
+>   metamodule, drops the `chmod`, fixes the installer, and bounds injection time.
+> - Install: flash the zip in KernelSU, then reboot. The kernel must have `CONFIG_NOMOUNT=y`
+>   (the #13 kernel in v1.1.0 does).
+> - Recovery: press the volume key **3 times** while booting to enter KernelSU safe mode.
+>
+> Details: [`docs/NOMOUNT.md`](docs/NOMOUNT.md) · [`addon/nomount/README.md`](addon/nomount/README.md)
+
 Self-built **GKI 5.15.194** kernel for the **Redmi K70** (`vermeer` / SM8550) with
 **SukiSU-Nova (built-in root) + SUSFS + NoMount + Baseband Guard + KPM (KernelPatch)**.
 Only the kernel is replaced — the stock `vendor_dlkm` modules keep working.
