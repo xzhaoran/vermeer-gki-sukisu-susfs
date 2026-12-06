@@ -72,8 +72,19 @@ adb shell su -c 'chmod 755 /data/adb/service.d/zz_nomount_service.sh'
 脚本做的事：
 
 1. 逐条 `nm rule add`，把带 `system/`（或 `vendor/`）目录的模块文件注入到对应系统路径；
-2. 读 `/data/adb/nomount/.exclusion_list.json` 与 `.block_isolated_uids`，恢复 WebUI 里设置的 UID 隔离；
-3. `chmod 0400 /proc/config.gz`，避免普通 App 读到 `CONFIG_NOMOUNT=y` 之类的指纹。
+2. 读 `/data/adb/nomount/.exclusion_list.json` 与 `.block_isolated_uids`，恢复 WebUI 里设置的 UID 隔离。
+
+> ⚠️ **不要 `chmod /proc/config.gz`**（v1.1.0 早期版本做过，已移除）。
+> Android 16 的 `system_server` 会通过 `android.os.Debug` 读内核配置，读失败是**原生 CHECK 直接 abort**：
+>
+> ```
+> F android.os.Debug: android_os_Debug.cpp:817] Check failed: result == OK
+>   Kernel configs could not be fetched. b/151092221
+> ```
+>
+> 表现就是 `system_server` 反复重启、卡在开机 logo（`dmesg` 里没有 hung task，因为这是 Java
+> 进程自杀而不是内核卡死）。要隐藏 `CONFIG_NOMOUNT` 之类指纹，应该在**内核侧**（SUSFS 的
+> kconfig 隐藏 / 自编译时去掉可见项）处理，不要动 `/proc/config.gz` 的权限。
 
 日志：`/data/adb/nomount_service.log`。
 

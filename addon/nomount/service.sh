@@ -12,8 +12,13 @@ LOG=/data/adb/nomount_service.log
 [ -x "$NM" ] || { echo 'nm not found' >> "$LOG"; exit 0; }
 "$NM" version >/dev/null 2>&1 || { echo 'nm unavailable (kernel without NoMount?)' >> "$LOG"; exit 0; }
 
-# 内核配置默认 0444，任何 App 都能读到 CONFIG_NOMOUNT=y / CONFIG_BBG=y
-chmod 0400 /proc/config.gz 2>/dev/null && echo 'config.gz -> 0400' >> "$LOG"
+# 注意：这里**不能** chmod /proc/config.gz。
+# 之前 chmod 0400 后，system_server 里的 android.os.Debug 读内核配置失败，
+# 触发原生 CHECK 直接 abort：
+#   F android.os.Debug: android_os_Debug.cpp:817]
+#     Check failed: result == OK Kernel configs could not be fetched. b/151092221
+# 结果就是 system_server 反复重启、卡在开机 logo。
+# 正确做法是让内核侧（SUSFS 的 kconfig 隐藏）处理，不要动 /proc/config.gz 的权限。
 
 # 恢复 WebUI 里设置的 UID 隔离
 EXCL=/data/adb/nomount/.exclusion_list.json
