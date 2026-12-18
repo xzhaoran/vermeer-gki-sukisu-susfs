@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Build the GKI 5.15.194 kernel for Redmi K70 (vermeer) with
+# Build the GKI 5.15.197 kernel for Redmi K70 (vermeer) with
 # SukiSU-Nova (builtin) + SUSFS + KPM support.
 #
 # Everything is pinned: kernel commit, toolchain build, SukiSU commit.
@@ -13,7 +13,7 @@ WORK=${WORK:-"$ROOT/.work"}
 OUT=${OUT:-"$WORK/out"}
 JOBS=${JOBS:-$(nproc)}
 
-KERNEL_COMMIT=f4321180a3973d19b626b3eef51871199e4e1fac
+KERNEL_COMMIT=6a42d5ffa908cdbc1418e1ce29216634ab700d92
 KERNEL_URL="https://android.googlesource.com/kernel/common/+archive/${KERNEL_COMMIT}.tar.gz"
 
 CLANG_DIR=clang-r450784e
@@ -25,14 +25,14 @@ SUSFS_URL="https://gitlab.com/simonpunk/susfs4ksu/-/archive/${SUSFS_BRANCH}/susf
 SUKISU_URL=https://github.com/SukiSU-Nova/SukiSU-Nova
 SUKISU_REF=4bec532d          # builtin 分支 2026-11-16，本项目验证过的提交
 
-LOCALVERSION="-android13-8-00019-gf4321180a397-ab15212794"
+LOCALVERSION="-android13-8-00017-g6a42d5ffa908-ab15936251"
 # Reproduce the vendor kernel banner byte-for-byte so `uname` and
 # /proc/version are indistinguishable from the stock image (anti-cheat checks
 # compare them against the ROM baseline and cross-check for spoofing).
 KBUILD_USER=${KBUILD_USER:-build-user}
 KBUILD_HOST=${KBUILD_HOST:-build-host}
 KBUILD_VERSION=${KBUILD_VERSION:-1}
-KBUILD_TIMESTAMP=${KBUILD_TIMESTAMP:-"Wed Apr 15 01:39:41 UTC 2026"}
+KBUILD_TIMESTAMP=${KBUILD_TIMESTAMP:-"Fri Jul 24 09:15:28 UTC 2026"}
 
 KC="$WORK/kernel"            # kernel/common tree (repo root == common/)
 KS="$WORK/KernelSU"
@@ -65,7 +65,7 @@ if [ ! -f "$KC/Makefile" ]; then
   rm -rf "$KC"; mkdir -p "$KC"
   tar xzf "$WORK/common.tar.gz" -C "$KC"
 fi
-grep -q '^SUBLEVEL = 194$' "$KC/Makefile" || die "unexpected kernel version in $KC/Makefile"
+grep -q '^SUBLEVEL = 197$' "$KC/Makefile" || die "unexpected kernel version in $KC/Makefile"
 
 if [ ! -x "$CLANG/bin/clang" ]; then
   fetch "$CLANG_URL" "$WORK/$CLANG_DIR.tar.gz"
@@ -183,7 +183,7 @@ done
 
 # -------------------------------------------------------------- 6. build
 REL=$(PATH="$CLANG/bin:$PATH" "${MK[@]}" -s kernelrelease)
-[ "$REL" = "5.15.194${LOCALVERSION}" ] || die "unexpected kernelrelease: $REL"
+[ "$REL" = "5.15.197${LOCALVERSION}" ] || die "unexpected kernelrelease: $REL"
 
 log "building Image (jobs=$JOBS)"
 PATH="$CLANG/bin:$PATH" "${MK[@]}" -j"$JOBS" \
