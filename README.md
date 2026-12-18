@@ -5,31 +5,32 @@
 > ## ⚠️ NoMount：不要用上游原版，必须用本仓库的适配版
 >
 > - ❌ **不要**安装上游 [maxsteeel/nomount](https://github.com/maxsteeel/nomount) 的官方模块（metamodule）。
->   在本内核（SukiSU-Nova + SUSFS + HyperOS A16）上它会在 `post-fs-data` 阶段卡死：**卡在开机 logo，adb 都起不来**。
+>   在本内核（SukiSU-Nova + SUSFS + HyperOS A16/A17）上它会在 `post-fs-data` 阶段卡死：**卡在开机 logo，adb 都起不来**。
 > - ❌ **不要**用任何早期打包的 NoMount 包（`v2.3.1-vermeer1`、`r2` 旧包）。它们带
 >   `chmod /proc/config.gz`，会让 Android 16 的 system_server 读不到内核配置而 `CHECK` abort，
 >   **system_server 反复重启 → 卡开机**。
 > - ✅ **只用** [`addon/nomount/dist/NoMount-vermeer-2.3.1.zip`](addon/nomount/dist/NoMount-vermeer-2.3.1.zip)
 >   （SHA256 `d40d59f158e21ea78d15a53ef479e11a408083fe111a3fbc6f5c37c65d6e62de`）。
 >   它移除了 metamodule、移除了 `chmod`、修好了安装脚本，并且注入过程有限时保护。
-> - 安装：KernelSU 管理器安装该 zip → 重启；内核需已内置 `CONFIG_NOMOUNT=y`（本仓库 v1.2.0 内核满足）。
+> - 安装：KernelSU 管理器安装该 zip → 重启；内核需已内置 `CONFIG_NOMOUNT=y`（本仓库 v2.0.0 内核满足）。
 > - 出问题恢复：开机时连按音量键 **3 次** 进 KernelSU 安全模式。
 >
 > 详细说明：[`docs/NOMOUNT.md`](docs/NOMOUNT.md) · [`addon/nomount/README.md`](addon/nomount/README.md)
 
-Redmi K70（`vermeer` / SM8550）的 **GKI 5.15.194** 自编译内核：
+Redmi K70（`vermeer` / SM8550）的 **GKI 5.15.197** 自编译内核：
 **SukiSU-Nova（内置 root）+ SUSFS + NoMount + Baseband Guard + KPM（KernelPatch）**，
 只替换内核、保留原厂 `vendor_dlkm` 模块。
 
-> 本项目基于 Google AOSP ACK：`kernel/common` 分支 `android13-5.15`，提交 `f4321180a397`
-> —— 与 Redmi K70 原厂 `boot.img` 内的内核是**同一个提交**。
+> 本项目基于 Google AOSP ACK：`kernel/common` 分支 `android13-5.15`，提交 `6a42d5ffa908`
+> —— 与 Redmi K70 官方 `OS4.0.2.0.XNKCNXM` 的 `boot.img` 内内核是**同一个提交**。
 > 内核版本字符串保持与官方一致：
-> `5.15.194-android13-8-00019-gf4321180a397-ab15212794`
+> `5.15.197-android13-8-00017-g6a42d5ffa908-ab15936251`
 
-> 当前版本 **v1.2.0**：内核代码与 v1.1.0 相同，构建标识固定为原厂值
-> （`build-user@build-host`、`#1`、`Wed Apr 15 01:39:41 UTC 2026`），
+> 当前版本 **v2.0.0**：适配澎湃 4 / Android 17（`OS4.0.2.0.XNKCNXM`，内核 5.15.197），
+> 构建标识固定为原厂值（`build-user@build-host`、`#1`、`Fri Jul 24 09:15:28 UTC 2026`），
 > 因此 `uname -v`、`/proc/version`、`/proc/sys/kernel/version` 与官方
-> `OS3.0.308.0.WNKCNXM` 的 `boot.img` 逐字节一致。
+> `OS4.0.2.0.XNKCNXM` 的 `boot.img` 逐字节一致。
+> ⚠️ **v2.x（澎湃 4 / 5.15.197）与 v1.x（澎湃 3 / 5.15.194）不通用，不要混刷。**
 
 ---
 
@@ -37,7 +38,7 @@ Redmi K70（`vermeer` / SM8550）的 **GKI 5.15.194** 自编译内核：
 
 | 功能 | 说明 |
 |---|---|
-| 内核版本 | `5.15.194-android13-8-00019-gf4321180a397-ab15212794`，vermagic 与原厂逐字一致 |
+| 内核版本 | `5.15.197-android13-8-00017-g6a42d5ffa908-ab15936251`，vermagic 与原厂逐字一致 |
 | SukiSU-Nova | `builtin` 分支，`CONFIG_KSU=y`，管理器显示 **GKI 模式** |
 | SUSFS v2.4.0 | `SUS_PATH` / `SUS_MOUNT` / `SUS_KSTAT` / `SUS_MAP` / `OPEN_REDIRECT` / `SPOOF_UNAME` / `SPOOF_CMDLINE_OR_BOOTCONFIG` / `HIDE_KSU_SUSFS_SYMBOLS` / `PRIORITY_UID_FILTER` / `ENABLE_LOG` 全开 |
 | SUSFS Ptrace Leak Fix | 上游 `gki_ptrace.patch`：堵 `PTRACE_GETEVENTMSG` 返回过期（zygote）PID 的信息泄露 |
@@ -48,7 +49,7 @@ Redmi K70（`vermeer` / SM8550）的 **GKI 5.15.194** 自编译内核：
 | 文件系统 | **CIFS/SMB 客户端**（内置）/ F2FS 压缩 / EROFS / overlayfs / fs-verity |
 | KPM | `CONFIG_KPM=y` + `kpimg` 注入（`kptools -p -s 123`） |
 | AVC 日志伪装 | 默认开启，且可在管理器「设置 → AVC 日志伪装」自由开关 |
-| 原厂模块兼容 | 只替换 boot 里的 kernel，`vendor_dlkm` 的 406 个模块全部正常加载 |
+| 原厂模块兼容 | 只替换 boot 里的 kernel，原厂 `vendor_dlkm` 模块全部正常加载（4.0.2.0 实测 409 个） |
 
 编译参数：官方 `gki_defconfig` + `CONFIG_LTO_CLANG_THIN`（原厂为 FullLTO，KMI/ABI 不变），
 工具链为 **Android clang 14.0.7 (r450784e)**，与原厂内核相同。
@@ -64,7 +65,7 @@ Redmi K70（`vermeer` / SM8550）的 **GKI 5.15.194** 自编译内核：
 fastboot --disable-verity --disable-verification flash vbmeta vbmeta.img
 
 :: 刷内核到 b 槽（先用 getvar current-slot 确认）
-fastboot flash boot_b boot-vermeer-308-kpm.img
+fastboot flash boot_b boot-vermeer-402-kpm.img
 fastboot --set-active=b
 fastboot reboot
 ```
@@ -94,15 +95,15 @@ cd vermeer-gki-sukisu-susfs
 
 产物在 `.work/` 与 `release/`。
 
-### 发布产物（v1.2.0）
+### 发布产物（v2.0.0）
 
 | 文件 | 说明 | SHA256 |
 |---|---|---|
-| `boot-vermeer-308-kpm.img` | **推荐**，含 KPM 注入 | `1a4b03b500c06c25a45e551735bc1b9ae3ddf767def70a59f5beab266fa7dcd5` |
-| `boot-vermeer-308.img` | 不含 KPM 的干净镜像 | `f7855cab352e58ef66aa28ad15a6c0b0149c3e5c6a2c8d946e634d7a6464ab3b` |
-| `Image-308` | 裸内核（无 kpimg） | `424358859f1ea49793d2e9adb885c34ff9449d782f26a23a2f6143d494730130` |
+| `boot-vermeer-402-kpm.img` | **推荐**，含 KPM 注入 | `00f22ffc07bea495d6c13a8dae5747e1d9a5327f1ee1a4193e81dfdc03032837` |
+| `boot-vermeer-402.img` | 不含 KPM 的干净镜像 | `a904090061ad5274135aaee47cb4594340eba93b4d85c14831e5e1416b2d28f1` |
+| `Image-402` | 裸内核（无 kpimg） | `bca8f8fdf637843e8da9ca5d7ed25316b199763af441a9a9fc59c6c2f1872625` |
 
-发布镜像按原厂构建标识编译：`KBUILD_BUILD_USER=build-user`、`KBUILD_BUILD_HOST=build-host`、`KBUILD_BUILD_VERSION=1`、`KBUILD_BUILD_TIMESTAMP="Wed Apr 15 01:39:41 UTC 2026"`，因此 `uname -v`、`/proc/version`、`/proc/sys/kernel/version` 与官方 `OS3.0.308.0.WNKCNXM` 的 `boot.img` 逐字一致，同时仍不含构建者个人信息。历史版本见 [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md)。
+发布镜像按原厂构建标识编译：`KBUILD_BUILD_USER=build-user`、`KBUILD_BUILD_HOST=build-host`、`KBUILD_BUILD_VERSION=1`、`KBUILD_BUILD_TIMESTAMP="Fri Jul 24 09:15:28 UTC 2026"`，因此 `uname -v`、`/proc/version`、`/proc/sys/kernel/version` 与官方 `OS4.0.2.0.XNKCNXM` 的 `boot.img` 逐字一致，同时仍不含构建者个人信息。历史版本见 [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md)。
 
 ---
 
@@ -167,7 +168,7 @@ GKI 2.0 的 ABI 是稳定的：同 `gki_defconfig` + 同编译器 + 同版本字
 ### 5. NoMount 不要用官方 metamodule
 
 NoMount 的**metamodule** 会在 `post-fs-data` 阶段接管全部模块挂载，在本机
-SukiSU-Nova + SUSFS + HyperOS A16 组合上会**卡死开机**（`nm module load` 在该阶段死锁，
+SukiSU-Nova + SUSFS + HyperOS A16/A17 组合上会**卡死开机**（`nm module load` 在该阶段死锁，
 连 adbd 都起不来）。本项目改用「内核内置 + `service.d` 里逐条 `nm rule add`」，
 实测重启不失效且不卡开机。详见 [docs/NOMOUNT.md](docs/NOMOUNT.md)。
 
@@ -181,6 +182,9 @@ SukiSU-Nova + SUSFS + HyperOS A16 组合上会**卡死开机**（`nm module load
   fastboot 刷机不受影响）。需要时见 `security/baseband-guard/baseband_guard.h` 的 `allowlist_names[]`。
 - 只替换内核，未替换 `vendor_dlkm` 模块；若某机型的原厂模块对 CRC 敏感，需要一并替换。
 - KPM 的 superkey 使用 KernelPatch 默认值 `123`（见 `docs/KPM.md`，可自行修改）。
+- **Android 17 下旧版 KSU 模块可能不兼容**：部分依赖 Zygisk/ptrace 注入的模块会让 `zygote_next` 反复崩溃，
+  导致 Chrome/Edge 等需要 app zygote 的应用卡启动页（`Failed to start a native process`）；
+  排查时禁用全部模块后正常——这属于模块兼容问题，不是内核问题。
 
 ---
 
