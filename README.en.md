@@ -5,7 +5,7 @@
 > ## ⚠️ NoMount: do NOT use the upstream module — use the adapted build in this repo
 >
 > - ❌ Do **not** install the upstream [maxsteeel/nomount](https://github.com/maxsteeel/nomount) metamodule.
->   On this kernel (SukiSU-Nova + SUSFS + HyperOS A16) it deadlocks in `post-fs-data`:
+>   On this kernel (SukiSU-Nova + SUSFS + HyperOS A16/A17) it deadlocks in `post-fs-data`:
 >   **boot hangs at the logo, adb never comes up**.
 > - ❌ Do **not** use any earlier packaged NoMount build (`v2.3.1-vermeer1`, the old `r2` zip).
 >   They contain `chmod /proc/config.gz`, which makes Android 16's system_server abort with a native
@@ -14,19 +14,27 @@
 >   (SHA256 `d40d59f158e21ea78d15a53ef479e11a408083fe111a3fbc6f5c37c65d6e62de`). It drops the
 >   metamodule, drops the `chmod`, fixes the installer, and bounds injection time.
 > - Install: flash the zip in KernelSU, then reboot. The kernel must have `CONFIG_NOMOUNT=y`
->   (the #13 kernel in v1.1.0 does).
+>   (the v2.0.0 kernel does).
 > - Recovery: press the volume key **3 times** while booting to enter KernelSU safe mode.
 >
 > Details: [`docs/NOMOUNT.md`](docs/NOMOUNT.md) · [`addon/nomount/README.md`](addon/nomount/README.md)
 
-Self-built **GKI 5.15.194** kernel for the **Redmi K70** (`vermeer` / SM8550) with
+Self-built **GKI 5.15.197** kernel for the **Redmi K70** (`vermeer` / SM8550) with
 **SukiSU-Nova (built-in root) + SUSFS + NoMount + Baseband Guard + KPM (KernelPatch)**.
 Only the kernel is replaced — the stock `vendor_dlkm` modules keep working.
 
 > Based on Google's AOSP ACK `kernel/common`, branch `android13-5.15`, commit
-> `f4321180a397` — the very same commit the stock Redmi K70 `boot.img` was built from.
+> `6a42d5ffa908` — the very same commit the official Redmi K70 `OS4.0.2.0.XNKCNXM`
+> `boot.img` was built from.
 > The release string is kept identical to the vendor kernel:
-> `5.15.194-android13-8-00019-gf4321180a397-ab15212794`
+> `5.15.197-android13-8-00017-g6a42d5ffa908-ab15936251`
+
+> Current release **v2.0.0**: for HyperOS 4 / Android 17 (`OS4.0.2.0.XNKCNXM`, kernel 5.15.197).
+> The build identity is pinned to the stock values (`build-user@build-host`, `#1`,
+> `Fri Jul 24 09:15:28 UTC 2026`), so `uname -v`, `/proc/version` and
+> `/proc/sys/kernel/version` match the official `boot.img` byte for byte.
+> ⚠️ **v2.x (HyperOS 4 / 5.15.197) and v1.x (HyperOS 3 / 5.15.194) are not interchangeable —
+> do not mix them.**
 
 ---
 
@@ -34,7 +42,7 @@ Only the kernel is replaced — the stock `vendor_dlkm` modules keep working.
 
 | Item | Detail |
 |---|---|
-| Kernel | `5.15.194-android13-8-00019-gf4321180a397-ab15212794`, vermagic identical to stock |
+| Kernel | `5.15.197-android13-8-00017-g6a42d5ffa908-ab15936251`, vermagic identical to stock |
 | SukiSU-Nova | `builtin` branch, `CONFIG_KSU=y`, manager reports **GKI mode** |
 | SUSFS v2.4.0 | `SUS_PATH` / `SUS_MOUNT` / `SUS_KSTAT` / `SUS_MAP` / `OPEN_REDIRECT` / `SPOOF_UNAME` / `SPOOF_CMDLINE_OR_BOOTCONFIG` / `HIDE_KSU_SUSFS_SYMBOLS` / `PRIORITY_UID_FILTER` / `ENABLE_LOG` all enabled |
 | SUSFS Ptrace Leak Fix | upstream `gki_ptrace.patch`: stops `PTRACE_GETEVENTMSG` from leaking stale (zygote) PIDs |
@@ -45,7 +53,7 @@ Only the kernel is replaced — the stock `vendor_dlkm` modules keep working.
 | Filesystems | **CIFS/SMB client** (built-in) / F2FS compression / EROFS / overlayfs / fs-verity |
 | KPM | `CONFIG_KPM=y` plus a `kpimg` injection (`kptools -p -s 123`) |
 | AVC log spoofing | enabled by default, freely toggleable in the manager |
-| Vendor modules | kernel-only replacement: all 406 stock `vendor_dlkm` modules load unchanged |
+| Vendor modules | kernel-only replacement: all stock `vendor_dlkm` modules load unchanged (409 on 4.0.2.0) |
 
 Toolchain: official **Android clang 14.0.7 (`r450784e`)**, same as the vendor build.
 Config: stock `gki_defconfig` plus `CONFIG_LTO_CLANG_THIN` (the vendor uses FullLTO;
@@ -62,7 +70,7 @@ the KMI/ABI is unaffected).
 fastboot --disable-verity --disable-verification flash vbmeta vbmeta.img
 
 :: flash the kernel to slot b (check `fastboot getvar current-slot` first)
-fastboot flash boot_b boot-vermeer-13-kpm.img
+fastboot flash boot_b boot-vermeer-402-kpm.img
 fastboot --set-active=b
 fastboot reboot
 ```
@@ -92,16 +100,18 @@ Optional add-ons (run them before build.sh's config step, or re-run config after
 
 Artifacts land in `.work/` and `release/`.
 
-### Release artifacts (v1.1.0, kernel #13)
+### Release artifacts (v2.0.0, kernel 5.15.197)
 
-| File | SHA256 |
-|---|---|
-| `boot-vermeer-13-kpm.img` | `3df475e8588560f050379b1178d921c3cd0639188d7e437c163ca3ee6ed2cdac` |
-| `boot-vermeer-13.img` | `902966f4048d08aa62a451d4a1e5b2c5095994c0b07d89215e51aec7118b389f` |
-| `Image-13` | `f86ad6cf9a02b0e4e28ebaf2df17641a9da1216e695a786628accb275fb516ac` |
+| File | Description | SHA256 |
+|---|---|---|
+| `boot-vermeer-402-kpm.img` | **recommended**, with KPM injection | `00f22ffc07bea495d6c13a8dae5747e1d9a5327f1ee1a4193e81dfdc03032837` |
+| `boot-vermeer-402.img` | clean image without KPM | `a904090061ad5274135aaee47cb4594340eba93b4d85c14831e5e1416b2d28f1` |
+| `Image-402` | raw kernel (no kpimg) | `bca8f8fdf637843e8da9ca5d7ed25316b199763af441a9a9fc59c6c2f1872625` |
 
-Published images are built with `KBUILD_BUILD_USER=android` and `KBUILD_BUILD_HOST=build`,
-so the kernel banner carries no personal identifiers.
+Published images are built with `KBUILD_BUILD_USER=build-user`, `KBUILD_BUILD_HOST=build-host`,
+`KBUILD_BUILD_VERSION=1` and `KBUILD_BUILD_TIMESTAMP="Fri Jul 24 09:15:28 UTC 2026"`, so the
+kernel banner matches the official `OS4.0.2.0.XNKCNXM` kernel exactly while carrying no
+personal build identifiers. Older releases are in [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md).
 
 ---
 
@@ -155,7 +165,7 @@ small compat handler in `kernel/policy/feature.c`.
 
 GKI 2.0 guarantees a stable ABI: same `gki_defconfig` + same toolchain + same release
 string ⇒ identical exported-symbol CRCs, so the stock `vendor_dlkm` modules keep loading
-(verified: all 406 modules load).
+(verified: all 409 modules load on 4.0.2.0).
 
 ### 4. KPM is not a compile-time switch
 
@@ -166,7 +176,7 @@ kernel requires redoing the injection — see [docs/KPM.md](docs/KPM.md).
 ### 5. Do not install NoMount's own metamodule
 
 NoMount's **metamodule** takes over mounting of every module during `post-fs-data`; on this
-SukiSU-Nova + SUSFS + HyperOS A16 combination it **hangs the boot** (`nm module load`
+SukiSU-Nova + SUSFS + HyperOS A16/A17 combination it **hangs the boot** (`nm module load`
 deadlocks at that stage, adbd never starts). This project instead uses "kernel built-in +
 per-rule `nm rule add` from `service.d`", which survives reboots and cannot block boot.
 See [docs/NOMOUNT.md](docs/NOMOUNT.md).
@@ -184,6 +194,11 @@ See [docs/NOMOUNT.md](docs/NOMOUNT.md).
   `allowlist_names[]` in `security/baseband-guard/baseband_guard.h` if needed.
 - Only the kernel is replaced; `vendor_dlkm` modules are untouched.
 - The KPM superkey uses KernelPatch's default `123` (see `docs/KPM.md`).
+- **Legacy KSU modules may be incompatible with Android 17**: modules that rely on
+  Zygisk/ptrace injection can make `zygote_next` crash repeatedly, which leaves apps that
+  need an app zygote (Chrome/Edge) stuck on their splash screen
+  (`Failed to start a native process`). Disabling all modules restores normal behaviour —
+  this is a module compatibility issue, not a kernel issue.
 
 ---
 
