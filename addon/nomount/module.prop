@@ -1,6 +1,6 @@
 id=nomount
-name=NoMount (vermeer builtin)
-version=v2.3.1-vermeer
-versionCode=785
+name=NoMount (vermeer LKM)
+version=v2.4.0+master.cd1cc93-vermeer1
+versionCode=8751
 author=maxsteeel, packaged by xzhaoran
-description=NoMount 内核内置版配套工具：提供 nm 命令行与 WebUI，并在 service 阶段下发注入规则；不接管模块挂载（无 metamodule），不含 LKM。
+description=NoMount 2.4.0 配套工具（vermeer LKM 版）：WebUI、nm 与开机规则；驱动为针对本机 UAPI7 定制内核编译并签核的独立 nomount.ko，不内置进内核、不接管其他模块挂载。

@@ -1,3 +1,9 @@
+# v2.1.1 — NoMount 修复
+
+解决了 NoMount 无法正常运行的问题，已经不再内置。
+
+---
+
 # v2.1.0 — SukiSU-Nova UAPI 7 + 原生 AVC audit spoof（HyperOS 4 / Android 17）
 
 面向 **Redmi K70（vermeer / SM8550）**。内核基线仍是 5.15.197（官方 `OS4.0.2.0.XNKCNXM` / Android 17），

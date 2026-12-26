@@ -1,53 +1,49 @@
 #!/usr/bin/env bash
-#
-# Build the installable NoMount add-on zip for the built-in (metamodule-free) setup.
-#
+# Offline packager for the vermeer LKM variant of NoMount.
+# Inputs are vendored under addon/nomount/: upstream v2.4.0 nm/WebUI/loader,
+# and the matching lkm/nomount.ko compiled for the v2.1.1 no-NOMOUNT kernel.
 #   ./addon/nomount/build.sh
-#
-# Fetches upstream NoMount, keeps only bin/nm-<arch> + webroot/, drops
-# metamount.sh / post-fs-data.sh / lkm / updateJson, then zips the module.
-#
+# Output: release/NoMount-v2.4.0-vermeer-lkm1.zip (deterministic, no network).
 set -euo pipefail
-
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
-WORK=${WORK:-"$ROOT/.work/nomount-addon"}
 REL=${REL:-"$ROOT/release"}
-API=${API:-https://api.github.com/repos/maxsteeel/nomount/releases/latest}
-
-log() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
-die() { printf '\033[1;31merror: %s\033[0m\n' "$*" >&2; exit 1; }
-
-for t in curl unzip zip python3; do command -v "$t" >/dev/null || die "missing host tool: $t"; done
-mkdir -p "$WORK" "$REL"
-
-log "query latest upstream release"
-json=$(curl -fsSL "$API")
-url=$(printf '%s' "$json" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["assets"][0]["browser_download_url"])')
-ver=$(printf '%s' "$json" | python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"].lstrip("v"))')
-[ -n "$url" ] || die "cannot resolve upstream asset url"
-log "upstream: $ver -> $url"
-
-zip_path="$WORK/NoMount-$ver.zip"
-[ -s "$zip_path" ] || curl -fL --retry 3 -o "$zip_path" "$url"
-
-log "stage module"
-stage="$WORK/module"
-rm -rf "$stage"; mkdir -p "$stage/bin" "$stage/webroot"
-unzip -q -o "$zip_path" -d "$WORK/extract"
-for a in arm64 x86_64 arm; do
-  [ -f "$WORK/extract/bin/nm-$a" ] && cp -f "$WORK/extract/bin/nm-$a" "$stage/bin/nm-$a"
-done
-[ -d "$WORK/extract/webroot" ] && cp -a "$WORK/extract/webroot/." "$stage/webroot/"
-
-cp -f "$HERE/module.prop"    "$stage/module.prop"
-cp -f "$HERE/customize.sh"   "$stage/customize.sh"
-cp -f "$HERE/service.sh"     "$stage/service.sh"
-cp -f "$HERE/uninstall.sh"   "$stage/uninstall.sh"
-printf 'vermeer builtin packaging of NoMount %s\n' "$ver" > "$stage/.packaging"
-
-out="$REL/NoMount-vermeer-$ver.zip"
+VERSION=v2.4.0-vermeer-lkm1
+mkdir -p "$REL"
+out="$REL/NoMount-$VERSION.zip"
 rm -f "$out"
-( cd "$stage" && zip -qr "$out" . -x '.*' )
-log "done: $out"
-printf 'sha256: '; sha256sum "$out" | cut -d' ' -f1
+PY=${PYTHON:-python3}
+[ -x "$(command -v "$PY" 2>/dev/null || true)" ] || { echo "missing python interpreter: $PY" >&2; exit 1; }
+"$PY" - "$HERE" "$out" <<'PY'
+import os, sys, zipfile
+root, out = sys.argv[1:3]
+files = []
+for base, dirs, names in os.walk(root):
+    relbase = os.path.relpath(base, root).replace(os.sep, '/')
+    if relbase == 'dist':
+        dirs[:] = []
+        continue
+    if relbase == '.git':
+        dirs[:] = []
+        continue
+    dirs[:] = sorted(dirs)
+    for n in sorted(names):
+        rel = n if relbase == '.' else relbase + '/' + n
+        if rel in ('README.md', 'build.sh'):
+            continue
+        files.append((os.path.join(base, n), rel))
+with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
+    for p, rel in files:
+        zi = zipfile.ZipInfo(rel, date_time=(2026, 12, 26, 0, 0, 0))
+        exe = rel.endswith('.sh') or rel in ('bin/nm-arm64', 'lkm/lkmloader')
+        zi.external_attr = (0o100755 if exe else 0o100644) << 16
+        zi.compress_type = zipfile.ZIP_DEFLATED
+        with open(p, 'rb') as fh:
+            z.writestr(zi, fh.read())
+with zipfile.ZipFile(out) as z:
+    bad = z.testzip()
+    if bad: raise SystemExit('CRC error: ' + bad)
+    print('entries:', len(z.infolist()))
+PY
+sha256sum "$out"
+echo "done: $out"

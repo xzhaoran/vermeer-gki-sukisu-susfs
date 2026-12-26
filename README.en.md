@@ -2,20 +2,13 @@
 
 [中文说明](README.md) | English
 
-> ## ⚠️ NoMount: do NOT use the upstream module — use the adapted build in this repo
+> ## NoMount: external matching LKM since v2.1.1 — no longer built into the kernel
 >
-> - ❌ Do **not** install the upstream [maxsteeel/nomount](https://github.com/maxsteeel/nomount) metamodule.
->   On this kernel (SukiSU-Nova + SUSFS + HyperOS A16/A17) it deadlocks in `post-fs-data`:
->   **boot hangs at the logo, adb never comes up**.
-> - ❌ Do **not** use any earlier packaged NoMount build (`v2.3.1-vermeer1`, the old `r2` zip).
->   They contain `chmod /proc/config.gz`, which makes Android 16's system_server abort with a native
->   `CHECK` when it cannot read the kernel config — **system_server crash loop, boot logo hang**.
-> - ✅ Use only [`addon/nomount/dist/NoMount-vermeer-2.3.1.zip`](addon/nomount/dist/NoMount-vermeer-2.3.1.zip)
->   (SHA256 `d40d59f158e21ea78d15a53ef479e11a408083fe111a3fbc6f5c37c65d6e62de`). It drops the
->   metamodule, drops the `chmod`, fixes the installer, and bounds injection time.
-> - Install: flash the zip in KernelSU, then reboot. The kernel must have `CONFIG_NOMOUNT=y`
->   (the v2.1.0 kernel does).
-> - Recovery: press the volume key **3 times** while booting to enter KernelSU safe mode.
+> - ✅ **Recommended pair**: flash `boot-vermeer-uapi7-avc-nomount-kpm.img` (`# CONFIG_NOMOUNT is not set`), then install [`addon/nomount/dist/NoMount-v2.4.0-vermeer-lkm1.zip`](addon/nomount/dist/NoMount-v2.4.0-vermeer-lkm1.zip) (SHA256 `293c0b6aba71d7cb1ece18fde09a76fbc6b9b34d2b334f3475617101ccfe9d52`).
+> - The driver is now a standalone `nomount.ko` built from upstream `master cd1cc93` (v2.4.0 protocol v24 plus later fixes). The module loads it with `ksud insmod` in the `service` stage; NoMount is not compiled into the kernel image.
+> - Upstream's generic prebuilt LKM targets GKI `5.15.202-android13-5.15.202_r00-dirty`; its vermagic does not match this custom `5.15.197-android13-8-…` kernel. Do not substitute it for the matching `.ko` shipped in this repository's module.
+> - The **metamodule is still not used**: upstream `metamodule=true` previously deadlocked during `post-fs-data` on SukiSU-Nova + SUSFS + HyperOS and hung boot. Our module does not take over other modules' mounts; it loads its own driver and applies explicit `nm rule add` entries in `service`.
+> - v2.1.0 and earlier embedded the driver; keep their own Release images and old add-on together. Do not pair a v2.1.1 image with the old built-in-only zip. Recovery: press the volume key **3 times** while booting to enter KernelSU safe mode.
 >
 > Details: [`docs/NOMOUNT.md`](docs/NOMOUNT.md) · [`addon/nomount/README.md`](addon/nomount/README.md)
 
@@ -29,15 +22,14 @@ Only the kernel is replaced — the stock `vendor_dlkm` modules keep working.
 > The release string is kept identical to the vendor kernel:
 > `5.15.197-android13-8-00017-g6a42d5ffa908-ab15936251`
 
-> Current release **v2.1.0**: same HyperOS 4 / Android 17 baseline (`OS4.0.2.0.XNKCNXM`, kernel 5.15.197),
-> with SukiSU-Nova `builtin c776d8ab`, **KernelSU UAPI 7**, and native **AVC audit spoof enabled by default**.
+> Current release **v2.1.1**: on the v2.1.0 HyperOS 4 / Android 17 baseline (`OS4.0.2.0.XNKCNXM`, kernel 5.15.197) with SukiSU-Nova `builtin c776d8ab`, **KernelSU UAPI 7**, and native **AVC audit spoof enabled by default**, NoMount is now an **external matching LKM and is no longer built into the kernel**.
 > It supports modules requiring `KernelSU UAPI >= 7`; tested here with Zygisk Next `1.5.3 (903-ee759c9-release)` + LSPosed.
 > The build identity is pinned to the stock values (`build-user@build-host`, `#1`,
 > `Fri Jul 24 09:15:28 UTC 2026`), so `uname -v`, `/proc/version` and
 > `/proc/sys/kernel/version` match the official `boot.img` byte for byte.
 > ⚠️ **v2.x (HyperOS 4 / 5.15.197) and v1.x (HyperOS 3 / 5.15.194) are not interchangeable —
 > do not mix them.**
-> ⚠️ **v2.1.0 requires the official SukiSU Nova manager v3.0.1 (which embeds `ksud 3.0.1, uapi: 7`).**
+> ⚠️ **v2.1.1 requires the official SukiSU Nova manager v3.0.1 (which embeds `ksud 3.0.1, uapi: 7`).**
 > The old `ksud uapi: 6` lets Android boot, but logs `UAPI version mismatch: kernel=7, ksud=6` and skips module boot events.
 > After the first flash, open the new manager once to deploy the new `ksud`, then reboot so Zygisk/LSPosed and other modules load.
 > See [`docs/UAPI7.md`](docs/UAPI7.md).
@@ -52,7 +44,7 @@ Only the kernel is replaced — the stock `vendor_dlkm` modules keep working.
 | SukiSU-Nova | official `builtin c776d8ab`, `CONFIG_KSU=y`, **KernelSU UAPI 7**, manager reports **GKI mode** |
 | SUSFS v2.4.0 | `SUS_PATH` / `SUS_MOUNT` / `SUS_KSTAT` / `SUS_MAP` / `OPEN_REDIRECT` / `SPOOF_UNAME` / `SPOOF_CMDLINE_OR_BOOTCONFIG` / `HIDE_KSU_SUSFS_SYMBOLS` / `PRIORITY_UID_FILTER` / `ENABLE_LOG` all enabled |
 | SUSFS Ptrace Leak Fix | upstream `gki_ptrace.patch`: stops `PTRACE_GETEVENTMSG` from leaking stale (zygote) PIDs |
-| NoMount v2.3.1 (built-in) | pure VFS path redirection: module files are injected **without any mount**, `/proc/mounts` stays clean, read-only `erofs` partitions can be "written" |
+| NoMount v2.4.0 (external LKM) | pure VFS path redirection: module files are injected **without any mount**, `/proc/mounts` stays clean; kernel reports `# CONFIG_NOMOUNT is not set`, and the vermeer module carries a matching `nomount.ko` (master `cd1cc93`, protocol v24) loaded at the `service` stage |
 | Baseband Guard (BBG) | lightweight LSM, deny-by-default for block-device writes / destructive ioctls from untrusted processes |
 | Networking | **BBR** (default congestion control) / **CAKE** / **IPSet** / WireGuard / TUN / fq_codel |
 | Memory & tracing | **DAMON** (`VADDR` + `DBGFS`) / MGLRU / PSI / zram(zstd) |
@@ -76,7 +68,7 @@ the KMI/ABI is unaffected).
 fastboot --disable-verity --disable-verification flash vbmeta vbmeta.img
 
 :: flash the kernel to slot b (check `fastboot getvar current-slot` first)
-fastboot flash boot_b boot-vermeer-uapi7-avc-kpm.img
+fastboot flash boot_b boot-vermeer-uapi7-avc-nomount-kpm.img
 fastboot --set-active=b
 fastboot reboot
 ```
@@ -100,22 +92,22 @@ cd vermeer-gki-sukisu-susfs
 Optional add-ons (run them before build.sh's config step, or re-run config afterwards):
 
 ```bash
-./build/nomount.sh    # NoMount built-in: fs/nomount + CONFIG_NOMOUNT=y
+./build/nomount.sh    # do not modify the kernel; compile a matching external nomount.ko against a no-NOMOUNT out/ with Module.symvers
 ./build/bbg.sh        # Baseband Guard: security/baseband-guard + CONFIG_LSM order
 ```
 
 Artifacts land in `.work/` and `release/`.
 
-### Release artifacts (v2.1.0, kernel 5.15.197, UAPI 7)
+### Release artifacts (v2.1.1, kernel 5.15.197, UAPI 7, external NoMount LKM)
 
 | File | Description | SHA256 |
 |---|---|---|
-| `boot-vermeer-uapi7-avc-kpm.img` | **recommended**, UAPI 7 + native AVC spoof, with KPM injection | `c9ad6abfc60ea05b25e0c599cc3989e62c0251d60e262e8bc7cd57509fdff54b` |
-| `boot-vermeer-uapi7-avc.img` | clean image without KPM | `47b12a8e3c28bbcf92d497e118d0bc5a9b0f9f0bac00921762199a14a52d08e8` |
-| `Image-uapi7-avc.img` | raw kernel (no kpimg, 42,400,256 bytes) | `88947bbd844e5b92a565cbbb4721af7e8a04920a469bf53049a5749816116832` |
+| `boot-vermeer-uapi7-avc-nomount-kpm.img` | **recommended**, UAPI 7 + native AVC spoof + KPM injection; **NoMount is not built in** | `4763bf57c3119be33971f75f7c693fe155106073e3f05c13451dc6536e6d1854` |
+| `boot-vermeer-uapi7-avc-nomount.img` | clean no-KPM image, also without built-in NoMount | `6bd05fd2f447681f17ca236c6c686ceb691f82ba6418cd9be2e6afa74b18a8f0` |
+| `Image-uapi7-avc-nomount.bin` | raw kernel (no kpimg, 42,330,624 bytes) | `6e5e976dde2cc81b1046523db729be4f58dc55a9cd1b5eded5bf78ab15d67948` |
+| `NoMount-v2.4.0-vermeer-lkm1.zip` | vermeer LKM add-on (v2.4.0 nm/WebUI + matching driver + open-source rule scripts) | `293c0b6aba71d7cb1ece18fde09a76fbc6b9b34d2b334f3475617101ccfe9d52` |
 
-> The v2.0.0 UAPI 6 image `boot-vermeer-402-kpm.img` is retained for rollback together with its matching old
-> manager/ksud, but it cannot satisfy modules that require UAPI 7.
+> The v2.1.0 `boot-vermeer-uapi7-avc-kpm.img` is the last release with built-in NoMount v2.3.1 and is retained for rollback. The v2.0.0 UAPI 6 image requires its matching old manager/ksud and cannot satisfy modules that require UAPI 7.
 
 
 Published images are built with `KBUILD_BUILD_USER=build-user`, `KBUILD_BUILD_HOST=build-host`,
@@ -131,9 +123,9 @@ personal build identifiers. Older releases are in [`docs/RELEASE_NOTES.md`](docs
 build/build.sh              one-shot build (download → patch → configure → compile)
 build/package.sh            repack boot.img and produce the AnyKernel3 zip
 build/inject-kpm.sh         inject kpimg on-device through adb + kptools
-build/nomount.sh            integrate NoMount into the kernel tree + CONFIG_NOMOUNT
+build/nomount.sh            compile upstream NoMount as an external LKM against the no-NOMOUNT out/Module.symvers
 build/bbg.sh                integrate Baseband Guard LSM (incl. CONFIG_LSM order)
-build/nomount-service.sh    boot-time NoMount rule loader (service.d)
+addon/nomount/              vermeer LKM add-on source (service-stage driver load + rules + WebUI packaging)
 build/fragment.config       config fragment applied on top of gki_defconfig
 build/patch_avc_compat.py   legacy v3.0.0/UAPI 6 compat shim; not used by v2.1.0
 tools/repack_boot.py        boot.img repacker (preserves the AVB boot signature)
@@ -142,7 +134,7 @@ anykernel3/anykernel.sh     AnyKernel3 config for vermeer
 docs/FLASH.md               flashing, verification, rollback
 docs/TROUBLESHOOTING.md     pitfalls and diagnostics
 docs/KPM.md                 how KPM injection works and how to redo it
-docs/NOMOUNT.md             NoMount integration, boot-time rules, UID isolation
+docs/NOMOUNT.md             NoMount external LKM architecture, build, verification and UID isolation
 docs/FEATURES.md            v1.1.0 kernel options and the trade-offs behind them
 ```
 
@@ -182,12 +174,10 @@ string ⇒ identical exported-symbol CRCs, so the stock `vendor_dlkm` modules ke
 **KernelPatch (`kpimg`)**, injected into the boot image as a binary patch. Rebuilding the
 kernel requires redoing the injection — see [docs/KPM.md](docs/KPM.md).
 
-### 5. Do not install NoMount's own metamodule
+### 5. NoMount: external matching LKM, still without the official metamodule
 
-NoMount's **metamodule** takes over mounting of every module during `post-fs-data`; on this
-SukiSU-Nova + SUSFS + HyperOS A16/A17 combination it **hangs the boot** (`nm module load`
-deadlocks at that stage, adbd never starts). This project instead uses "kernel built-in +
-per-rule `nm rule add` from `service.d`", which survives reboots and cannot block boot.
+Up to v2.1.0 NoMount was compiled into the kernel, so every upstream update required porting and reflashing the whole kernel. Since v2.1.1 the kernel has `# CONFIG_NOMOUNT is not set`. Upstream's generic LKM is built for a GKI `5.15.202` vermagic and cannot load on this custom `5.15.197` kernel, so the `.ko` shipped with the release is compiled against this repository's kernel source, config, clang and `Module.symvers`. The vermeer add-on loads it with `ksud insmod` during `service`. Future upstream updates normally only need rebuilding this `.ko` and repackaging the module, without reflashing the kernel.
+NoMount's **metamodule** is still avoided: it takes over mounting of every module during `post-fs-data`, which previously hung boot on SukiSU-Nova + SUSFS + HyperOS. This add-on does not take over other modules' mounts; it only loads its own driver and applies explicit rules.
 See [docs/NOMOUNT.md](docs/NOMOUNT.md).
 
 ---
@@ -209,6 +199,7 @@ See [docs/NOMOUNT.md](docs/NOMOUNT.md).
   manager patch or overwrite this kernel.
 - Zygisk Next `1.5.3 (903-ee759c9-release)` with LSPosed is verified on v2.1.0; other legacy Android 17 modules
   may still be incompatible and should be isolated individually.
+- **The NoMount LKM is tied to this kernel build**: `addon/nomount/lkm/nomount.ko` matches the v2.1.1 vermagic and symbol CRCs. If you rebuild or switch kernels, rebuild a matching LKM as described in `docs/NOMOUNT.md`; the generic upstream prebuilt module is not a drop-in replacement.
 
 ---
 

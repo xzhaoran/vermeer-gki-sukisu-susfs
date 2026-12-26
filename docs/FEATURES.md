@@ -2,6 +2,8 @@
 
 本文件记录 #12 / #13 相对 v1.0.0 新增的配置项、为什么加，以及踩过的坑。
 
+> **版本说明（v2.1.1）**：第 5 节的 `CONFIG_NOMOUNT=y` 是 v1.1.0–v2.1.0 的内置方案；v2.1.1 起内核不再内置 NoMount，当前集成方式见 [`NOMOUNT.md`](NOMOUNT.md)。
+
 ## 1. 网络
 
 | 配置 | 值 | 说明 |
@@ -67,8 +69,8 @@ BBG 的 Makefile 在 `CONFIG_BBG=y` 但 `CONFIG_LSM` 里没有它时会直接 `$
 
 | 配置 | 值 |
 |---|---|
-| `CONFIG_NOMOUNT` | y |
-| `CONFIG_KEYS` | y（NoMount 通过 keyring 通信，Kconfig 会自动 select） |
+| `CONFIG_NOMOUNT` | v1.1.0–v2.1.0：y；**v2.1.1 起：不启用**（改为外置匹配 LKM） |
+| `CONFIG_KEYS` | y（NoMount 通过 keyring 通信，内核 key 管理仍启用） |
 
 ## 6. 不要加的
 

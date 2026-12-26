@@ -5,6 +5,8 @@
 #
 # Everything is pinned: kernel commit, toolchain build, SukiSU commit.
 # v2.1.0: the old UAPI 6 AVC compatibility shim is intentionally NOT applied.
+# v2.1.1: NoMount is no longer built in. The kernel is compiled without NOMOUNT;
+#         `Image modules` also emits Module.symvers for the external matching LKM.
 # Run from the repository root or anywhere (paths are resolved from this file).
 #
 set -euo pipefail
@@ -200,11 +202,11 @@ done
 REL=$(PATH="$CLANG/bin:$PATH" "${MK[@]}" -s kernelrelease)
 [ "$REL" = "5.15.197${LOCALVERSION}" ] || die "unexpected kernelrelease: $REL"
 
-log "building Image (jobs=$JOBS)"
+log "building Image + modules for Module.symvers (jobs=$JOBS)"
 PATH="$CLANG/bin:$PATH" "${MK[@]}" -j"$JOBS" \
   KBUILD_BUILD_USER="$KBUILD_USER" KBUILD_BUILD_HOST="$KBUILD_HOST" \
   KBUILD_BUILD_VERSION="$KBUILD_VERSION" KBUILD_BUILD_TIMESTAMP="$KBUILD_TIMESTAMP" \
-  Image > "$WORK/build.log" 2>&1 || {
+  Image modules > "$WORK/build.log" 2>&1 || {
     grep -nE 'error:|Error [0-9]|fatal error' "$WORK/build.log" | tail -30 || true
     tail -40 "$WORK/build.log"
     die "kernel build failed (full log: $WORK/build.log)"
@@ -213,5 +215,7 @@ PATH="$CLANG/bin:$PATH" "${MK[@]}" -j"$JOBS" \
 IMG="$OUT/arch/arm64/boot/Image"
 [ -s "$IMG" ] || die "no Image produced"
 cp -f "$IMG" "$WORK/Image"
-log "done: $WORK/Image"
+[ -s "$OUT/Module.symvers" ] || die "no Module.symvers produced (needed for external NoMount LKM)"
+cp -f "$OUT/Module.symvers" "$WORK/Module.symvers"
+log "done: $WORK/Image + $WORK/Module.symvers"
 grep -m1 '^Linux version' <(strings "$IMG") || true

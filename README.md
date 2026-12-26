@@ -2,18 +2,13 @@
 
 中文 | [English](README.en.md)
 
-> ## ⚠️ NoMount：不要用上游原版，必须用本仓库的适配版
+> ## NoMount：v2.1.1 起改为外置匹配 LKM，内核不再内置
 >
-> - ❌ **不要**安装上游 [maxsteeel/nomount](https://github.com/maxsteeel/nomount) 的官方模块（metamodule）。
->   在本内核（SukiSU-Nova + SUSFS + HyperOS A16/A17）上它会在 `post-fs-data` 阶段卡死：**卡在开机 logo，adb 都起不来**。
-> - ❌ **不要**用任何早期打包的 NoMount 包（`v2.3.1-vermeer1`、`r2` 旧包）。它们带
->   `chmod /proc/config.gz`，会让 Android 16 的 system_server 读不到内核配置而 `CHECK` abort，
->   **system_server 反复重启 → 卡开机**。
-> - ✅ **只用** [`addon/nomount/dist/NoMount-vermeer-2.3.1.zip`](addon/nomount/dist/NoMount-vermeer-2.3.1.zip)
->   （SHA256 `d40d59f158e21ea78d15a53ef479e11a408083fe111a3fbc6f5c37c65d6e62de`）。
->   它移除了 metamodule、移除了 `chmod`、修好了安装脚本，并且注入过程有限时保护。
-> - 安装：KernelSU 管理器安装该 zip → 重启；内核需已内置 `CONFIG_NOMOUNT=y`（本仓库 v2.1.0 内核满足）。
-> - 出问题恢复：开机时连按音量键 **3 次** 进 KernelSU 安全模式。
+> - ✅ **推荐组合**：刷本版 `boot-vermeer-uapi7-avc-nomount-kpm.img`（`# CONFIG_NOMOUNT is not set`），再安装 [`addon/nomount/dist/NoMount-v2.4.0-vermeer-lkm1.zip`](addon/nomount/dist/NoMount-v2.4.0-vermeer-lkm1.zip)（SHA256 `293c0b6aba71d7cb1ece18fde09a76fbc6b9b34d2b334f3475617101ccfe9d52`）。
+> - 驱动改为独立 `nomount.ko`（上游 `master cd1cc93`，含 v2.4.0 与后续修复，协议 v24），由该模块在 `service` 阶段用 `ksud insmod` 加载；内核镜像不再编入 NoMount。
+> - 官方发布包的通用 LKM 按 GKI `5.15.202-android13-5.15.202_r00-dirty` 构建，与本机 `5.15.197-android13-8-…` 的 vermagic 不匹配，不能直接替代随包 `.ko`；本仓库对当前定制内核单独编译、实测了匹配驱动。
+> - 仍**不使用**上游 `metamodule=true` 的模块（旧实测在 SukiSU-Nova + SUSFS + HyperOS 上可能 `post-fs-data` 卡开机）；本版模块不接管其他模块挂载，按 `service` 阶段显式规则注入。
+> - v2.1.0 及更早是内置驱动，继续使用各自 Release 的镜像与旧模块；v2.1.1 新镜像不要配旧的内置工具包。出问题恢复：开机连按音量键 **3 次** 进 KernelSU 安全模式。
 >
 > 详细说明：[`docs/NOMOUNT.md`](docs/NOMOUNT.md) · [`addon/nomount/README.md`](addon/nomount/README.md)
 
@@ -26,14 +21,14 @@ Redmi K70（`vermeer` / SM8550）的 **GKI 5.15.197** 自编译内核：
 > 内核版本字符串保持与官方一致：
 > `5.15.197-android13-8-00017-g6a42d5ffa908-ab15936251`
 
-> 当前版本 **v2.1.0**：内核基线仍是澎湃 4 / Android 17（`OS4.0.2.0.XNKCNXM`，5.15.197），
+> 当前版本 **v2.1.1**：在 v2.1.0 的澎湃 4 / Android 17（`OS4.0.2.0.XNKCNXM`，5.15.197）UAPI 7 基线之上，**NoMount 改为外置匹配 LKM、内核不再内置**；
 > SukiSU-Nova 升级到官方 `builtin c776d8ab`，内核 **UAPI 7**，原生 **AVC audit spoof 默认启用**；
 > 面向要求 `KernelSU UAPI >= 7` 的模块，本项目已实测 Zygisk Next `1.5.3 (903-ee759c9-release)` + LSPosed。
 > 构建标识固定为原厂值（`build-user@build-host`、`#1`、`Fri Jul 24 09:15:28 UTC 2026`），
 > 因此 `uname -v`、`/proc/version`、`/proc/sys/kernel/version` 与官方
 > `OS4.0.2.0.XNKCNXM` 的 `boot.img` 逐字节一致。
 > ⚠️ **v2.x（澎湃 4 / 5.15.197）与 v1.x（澎湃 3 / 5.15.194）不通用，不要混刷。**
-> ⚠️ **v2.1.0 必须搭配官方 SukiSU Nova 管理器 v3.0.1（内嵌 `ksud 3.0.1, uapi: 7`）。**
+> ⚠️ **v2.1.1 必须搭配官方 SukiSU Nova 管理器 v3.0.1（内嵌 `ksud 3.0.1, uapi: 7`）。**
 > 旧 `ksud uapi: 6` 仍可启动系统，但会报 `UAPI version mismatch: kernel=7, ksud=6` 并跳过开机模块事件；
 > 首次刷入后请打开一次管理器部署新 `ksud` 并重启，Zygisk/LSPosed 等模块才会加载。详见 [`docs/UAPI7.md`](docs/UAPI7.md)。
 
@@ -47,7 +42,7 @@ Redmi K70（`vermeer` / SM8550）的 **GKI 5.15.197** 自编译内核：
 | SukiSU-Nova | 官方 `builtin c776d8ab`，`CONFIG_KSU=y`，**KernelSU UAPI 7**，管理器显示 **GKI 模式** |
 | SUSFS v2.4.0 | `SUS_PATH` / `SUS_MOUNT` / `SUS_KSTAT` / `SUS_MAP` / `OPEN_REDIRECT` / `SPOOF_UNAME` / `SPOOF_CMDLINE_OR_BOOTCONFIG` / `HIDE_KSU_SUSFS_SYMBOLS` / `PRIORITY_UID_FILTER` / `ENABLE_LOG` 全开 |
 | SUSFS Ptrace Leak Fix | 上游 `gki_ptrace.patch`：堵 `PTRACE_GETEVENTMSG` 返回过期（zygote）PID 的信息泄露 |
-| NoMount v2.3.1（内置） | 纯 VFS 层路径重定向：注入模块文件**不产生任何挂载**，`/proc/mounts` 干净；只读 `erofs` 分区也能"写入" |
+| NoMount v2.4.0（外置 LKM） | 纯 VFS 层路径重定向：注入模块文件**不产生任何挂载**，`/proc/mounts` 干净；内核 `# CONFIG_NOMOUNT is not set`，由 vermeer 模块携带匹配的 `nomount.ko`（master `cd1cc93`，协议 v24）并在 `service` 阶段加载 |
 | Baseband Guard (BBG) | 轻量 LSM，默认拒绝非信任进程对块设备的写/危险 ioctl，降低误刷/恶意格式化关键分区的风险 |
 | 网络 | **BBR**（默认拥塞控制）/ **CAKE** / **IPSet** / WireGuard / TUN / fq_codel |
 | 内存/观测 | **DAMON**（`VADDR` + `DBGFS`）/ MGLRU / PSI / zram(zstd) |
@@ -70,7 +65,7 @@ Redmi K70（`vermeer` / SM8550）的 **GKI 5.15.197** 自编译内核：
 fastboot --disable-verity --disable-verification flash vbmeta vbmeta.img
 
 :: 刷内核到 b 槽（先用 getvar current-slot 确认）
-fastboot flash boot_b boot-vermeer-uapi7-avc-kpm.img
+fastboot flash boot_b boot-vermeer-uapi7-avc-nomount-kpm.img
 fastboot --set-active=b
 fastboot reboot
 ```
@@ -94,21 +89,22 @@ cd vermeer-gki-sukisu-susfs
 可选增量：
 
 ```bash
-./build/nomount.sh    # 把 NoMount 内置进内核（fs/nomount + CONFIG_NOMOUNT=y）
+./build/nomount.sh    # 不再改内核；为已生成 Module.symvers 的无内置内核编译匹配的外部 nomount.ko
 ./build/bbg.sh        # 集成 Baseband Guard（security/baseband-guard + CONFIG_LSM）
 ```
 
 产物在 `.work/` 与 `release/`。
 
-### 发布产物（v2.1.0）
+### 发布产物（v2.1.1）
 
 | 文件 | 说明 | SHA256 |
 |---|---|---|
-| `boot-vermeer-uapi7-avc-kpm.img` | **推荐**，UAPI 7 + 原生 AVC spoof，含 KPM 注入 | `c9ad6abfc60ea05b25e0c599cc3989e62c0251d60e262e8bc7cd57509fdff54b` |
-| `boot-vermeer-uapi7-avc.img` | 不含 KPM 的干净镜像 | `47b12a8e3c28bbcf92d497e118d0bc5a9b0f9f0bac00921762199a14a52d08e8` |
-| `Image-uapi7-avc.img` | 裸内核（无 kpimg，42,400,256 字节） | `88947bbd844e5b92a565cbbb4721af7e8a04920a469bf53049a5749816116832` |
+| `boot-vermeer-uapi7-avc-nomount-kpm.img` | **推荐**，UAPI 7 + 原生 AVC spoof + KPM 注入；**内核不内置 NoMount** | `4763bf57c3119be33971f75f7c693fe155106073e3f05c13451dc6536e6d1854` |
+| `boot-vermeer-uapi7-avc-nomount.img` | 不含 KPM 的干净镜像；同样不内置 NoMount | `6bd05fd2f447681f17ca236c6c686ceb691f82ba6418cd9be2e6afa74b18a8f0` |
+| `Image-uapi7-avc-nomount.bin` | 裸内核（无 kpimg，42,330,624 字节） | `6e5e976dde2cc81b1046523db729be4f58dc55a9cd1b5eded5bf78ab15d67948` |
+| `NoMount-v2.4.0-vermeer-lkm1.zip` | vermeer LKM 配套模块（nm/WebUI v2.4.0 + 匹配驱动 + 开源规则脚本） | `293c0b6aba71d7cb1ece18fde09a76fbc6b9b34d2b334f3475617101ccfe9d52` |
 
-> v2.0.0 的 UAPI 6 镜像 `boot-vermeer-402-kpm.img` 保留用于回滚（与匹配的旧管理器/ksud 一起使用）；它不能满足要求 UAPI 7 的模块。
+> v2.1.0 的 `boot-vermeer-uapi7-avc-kpm.img` 是仍带内置 NoMount v2.3.1 的最后版本，保留用于回滚；v2.0.0 的 UAPI 6 镜像需与旧管理器/ksud 一起使用。
 
 
 发布镜像按原厂构建标识编译：`KBUILD_BUILD_USER=build-user`、`KBUILD_BUILD_HOST=build-host`、`KBUILD_BUILD_VERSION=1`、`KBUILD_BUILD_TIMESTAMP="Fri Jul 24 09:15:28 UTC 2026"`，因此 `uname -v`、`/proc/version`、`/proc/sys/kernel/version` 与官方 `OS4.0.2.0.XNKCNXM` 的 `boot.img` 逐字一致，同时仍不含构建者个人信息。历史版本见 [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md)。
@@ -121,9 +117,9 @@ cd vermeer-gki-sukisu-susfs
 build/build.sh              一键编译（下载 → 打补丁 → 配置 → 编译）
 build/package.sh            重打包 boot.img、生成 AnyKernel3 zip
 build/inject-kpm.sh         通过 adb 在手机上用 kptools 注入 kpimg
-build/nomount.sh            把 NoMount 集成进内核源码树并开启 CONFIG_NOMOUNT
+build/nomount.sh            使用无内置内核的 out/Module.symvers 编译上游匹配的外部 nomount.ko
 build/bbg.sh                集成 Baseband Guard LSM（含 CONFIG_LSM 顺序）
-build/nomount-service.sh    开机用 NoMount 规则注入模块文件（service 阶段）
+addon/nomount/              vermeer LKM 模块源码（service 加载驱动 + 规则 + WebUI 打包）
 build/fragment.config       在 gki_defconfig 之上追加的配置项
 build/patch_avc_compat.py   历史 v3.0.0/UAPI 6 的兼容补丁；v2.1.0 不调用（见「设计说明」）
 tools/repack_boot.py        boot.img 重打包（内置自校验）
@@ -132,7 +128,7 @@ anykernel3/anykernel.sh     AnyKernel3 配置（vermeer 适配）
 docs/FLASH.md               刷机步骤与回滚
 docs/TROUBLESHOOTING.md     踩过的坑与排查方法
 docs/KPM.md                 KPM 的注入原理与重打流程
-docs/NOMOUNT.md             NoMount 集成、开机规则注入与 UID 隔离
+docs/NOMOUNT.md             NoMount 外置 LKM 架构、构建、验证与 UID 隔离
 docs/FEATURES.md            v1.1.0 新增内核配置项一览与取舍
 ```
 
@@ -168,12 +164,12 @@ GKI 2.0 的 ABI 是稳定的：同 `gki_defconfig` + 同编译器 + 同版本字
 由管理器把 `kpimg` 以二进制形式注入 boot 镜像。所以每次重编内核都要重打一次补丁，
 详见 [docs/KPM.md](docs/KPM.md)。
 
-### 5. NoMount 不要用官方 metamodule
+### 5. NoMount：外置匹配 LKM，仍不使用官方 metamodule
 
-NoMount 的**metamodule** 会在 `post-fs-data` 阶段接管全部模块挂载，在本机
-SukiSU-Nova + SUSFS + HyperOS A16/A17 组合上会**卡死开机**（`nm module load` 在该阶段死锁，
-连 adbd 都起不来）。本项目改用「内核内置 + `service.d` 里逐条 `nm rule add`」，
-实测重启不失效且不卡开机。详见 [docs/NOMOUNT.md](docs/NOMOUNT.md)。
+v2.1.0 及以前把 NoMount 直接编进内核，每次上游更新都要重新移植并重刷内核；v2.1.1 起内核默认不内置（`# CONFIG_NOMOUNT is not set`）。
+官方通用 LKM 的 vermagic 为 GKI `5.15.202` 系，不能直接用于本机定制 `5.15.197`，所以发布镜像配套的 `nomount.ko` 是用本仓库内核源码、配置、clang 与 `Module.symvers` 编译的匹配模块，由 vermeer 模块在开机 `service` 阶段 `ksud insmod` 加载。
+以后升级上游通常只需对同一无内置内核重编 `.ko` 并重打包模块，不必重刷内核。
+NoMount 的 **metamodule** 仍不采用：它会在 `post-fs-data` 阶段接管全部模块挂载，在本机旧实测会卡开机；本模块不接管其他模块挂载，只加载自己的驱动并按显式规则注入。详见 [docs/NOMOUNT.md](docs/NOMOUNT.md)。
 
 ---
 
@@ -189,6 +185,7 @@ SukiSU-Nova + SUSFS + HyperOS A16/A17 组合上会**卡死开机**（`nm module 
   只刷内核、仍让旧 `ksud uapi: 6` 处理开机事件时，系统能启动但 Zygisk/LSPosed 不会加载；
   打开一次新管理器部署 `ksud` 后重启即可。不要用旧管理器修补/覆盖本内核。
 - Zygisk Next `1.5.3 (903-ee759c9-release)` 与 LSPosed 已在本版本实测；其它 Android 17 旧模块仍可能不兼容，需逐个排查。
+- **NoMount LKM 与内核构建绑定**：`addon/nomount/lkm/nomount.ko` 的 vermagic/符号 CRC 对应本仓库 v2.1.1 内核；重编内核或换用其它内核后需按 `docs/NOMOUNT.md` 重编匹配 LKM，不能直接套用官方通用 `.ko`。
 
 ---
 
