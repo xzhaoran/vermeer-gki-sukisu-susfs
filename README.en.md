@@ -85,8 +85,9 @@ git clone https://github.com/xzhaoran/vermeer-gki-sukisu-susfs.git
 cd vermeer-gki-sukisu-susfs
 
 ./build/build.sh                                  # fetch sources + toolchain, patch, build Image
-./build/package.sh /path/to/stock/boot.img        # repack boot.img + AnyKernel3 zip
-./build/inject-kpm.sh release/boot-vermeer-uapi7-avc.img /path/to/SukiSU-Nova-v3.0.1.apk
+./build/package.sh /path/to/verified-template-boot.img  # plain boot without KPM + local AnyKernel3 zip
+# optional: inject KPM via adb with tools bundled in a manager APK; not the byte-exact release path (docs/KPM.md)
+./build/inject-kpm.sh release/boot-vermeer-uapi7-avc-nomount.img /path/to/apk-with-verified-kpimg.apk
 ```
 
 Optional add-ons (run them before build.sh's config step, or re-run config afterwards):
@@ -97,6 +98,8 @@ Optional add-ons (run them before build.sh's config step, or re-run config after
 ```
 
 Artifacts land in `.work/` and `release/`.
+
+> `build/package.sh` defaults to the KPM-free `boot-vermeer-uapi7-avc-nomount.img` plus a local `AnyKernel3-vermeer-uapi7-avc-nomount.zip`; neither is a v2.1.1 Release asset. `build/inject-kpm.sh` is a convenience/experimental path: it uses the ARM64 `kptools` bundled in a manager APK, whereas the published KPM image was patched on the host with x86-64 `kptools e00` and the original `kpimg`. The script accepts only the release payload hash by default (`ab020f31…`); see [`docs/KPM.md`](docs/KPM.md) for hashes and details.
 
 ### Release artifacts (v2.1.1, kernel 5.15.197, UAPI 7, external NoMount LKM)
 
@@ -128,9 +131,9 @@ build/bbg.sh                integrate Baseband Guard LSM (incl. CONFIG_LSM order
 addon/nomount/              vermeer LKM add-on source (service-stage driver load + rules + WebUI packaging)
 build/fragment.config       config fragment applied on top of gki_defconfig
 build/patch_avc_compat.py   legacy v3.0.0/UAPI 6 compat shim; not used by v2.1.0
-tools/repack_boot.py        boot.img repacker (preserves the AVB boot signature)
-tools/extract_kpm.py        pull kptools / kpimg out of the SukiSU manager APK
-anykernel3/anykernel.sh     AnyKernel3 config for vermeer
+tools/repack_boot.py        boot v4 kernel-only repacker with self-checks (header/payload/tail/padding)
+tools/extract_kpm.py        extract the manager APK's bundled kptools / kpimg and print sizes + SHA256
+anykernel3/anykernel.sh     AnyKernel3 config for vermeer (GKI 5.15.197)
 docs/FLASH.md               flashing, verification, rollback
 docs/TROUBLESHOOTING.md     pitfalls and diagnostics
 docs/KPM.md                 how KPM injection works and how to redo it

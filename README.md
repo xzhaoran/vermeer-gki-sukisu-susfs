@@ -82,8 +82,9 @@ git clone https://github.com/xzhaoran/vermeer-gki-sukisu-susfs.git
 cd vermeer-gki-sukisu-susfs
 
 ./build/build.sh                                  # 拉源码/工具链 → 打补丁 → 编译 Image
-./build/package.sh /path/to/stock/boot.img        # 重打包 boot.img + AnyKernel3 zip
-./build/inject-kpm.sh release/boot-vermeer-uapi7-avc.img /path/to/SukiSU-Nova-v3.0.1.apk
+./build/package.sh /path/to/verified-template-boot.img  # 无 KPM plain boot + 本地 AnyKernel3 zip
+# 可选：经 adb 用管理器 APK 自带工具注入 KPM（不是发布镜像的逐字节复现路径，见 docs/KPM.md）
+./build/inject-kpm.sh release/boot-vermeer-uapi7-avc-nomount.img /path/to/apk-with-verified-kpimg.apk
 ```
 
 可选增量：
@@ -94,6 +95,8 @@ cd vermeer-gki-sukisu-susfs
 ```
 
 产物在 `.work/` 与 `release/`。
+
+> `build/package.sh` 默认生成无 KPM 的 `boot-vermeer-uapi7-avc-nomount.img` 和本地 `AnyKernel3-vermeer-uapi7-avc-nomount.zip`，二者都不是 v2.1.1 Release 附件。`build/inject-kpm.sh` 是实验/自用便利脚本：它使用 APK 自带的 ARM64 `kptools`，而发布 KPM 镜像是用宿主 x86-64 `kptools e00` + 原始 `kpimg` 打的；脚本默认只接受发布同款 `kpimg`（SHA256 `ab020f31…`），细节和校验值见 [`docs/KPM.md`](docs/KPM.md)。
 
 ### 发布产物（v2.1.1）
 
@@ -122,9 +125,9 @@ build/bbg.sh                集成 Baseband Guard LSM（含 CONFIG_LSM 顺序）
 addon/nomount/              vermeer LKM 模块源码（service 加载驱动 + 规则 + WebUI 打包）
 build/fragment.config       在 gki_defconfig 之上追加的配置项
 build/patch_avc_compat.py   历史 v3.0.0/UAPI 6 的兼容补丁；v2.1.0 不调用（见「设计说明」）
-tools/repack_boot.py        boot.img 重打包（内置自校验）
-tools/extract_kpm.py        从 SukiSU 管理器 APK 提取 kptools / kpimg
-anykernel3/anykernel.sh     AnyKernel3 配置（vermeer 适配）
+tools/repack_boot.py        boot v4 仅替换内核区并自校验（header/payload/tail/padding）
+tools/extract_kpm.py        提取管理器 APK 自带的 kptools / kpimg 并打印大小与 SHA256
+anykernel3/anykernel.sh     AnyKernel3 配置（vermeer，GKI 5.15.197）
 docs/FLASH.md               刷机步骤与回滚
 docs/TROUBLESHOOTING.md     踩过的坑与排查方法
 docs/KPM.md                 KPM 的注入原理与重打流程

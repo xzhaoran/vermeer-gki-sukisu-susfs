@@ -1,11 +1,11 @@
 ### AnyKernel3 Ramdisk Mod Script
 ## osm0sis @ xda-developers
-## adapted for Redmi K70 (vermeer): GKI 2.0, kernel-only boot image
+## adapted for Redmi K70 (vermeer): GKI 2.0, kernel-only boot image (GKI 5.15.197)
 
 ### AnyKernel setup
 # global properties
 properties() { '
-kernel.string=GKI 5.15.194 + SukiSU-Nova + SUSFS (vermeer)
+kernel.string=GKI 5.15.197 + SukiSU-Nova + SUSFS (vermeer)
 do.devicecheck=0
 do.modules=0
 do.systemless=0
