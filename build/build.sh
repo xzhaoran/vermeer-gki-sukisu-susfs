@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 #
 # Build the GKI 5.15.197 kernel for Redmi K70 (vermeer) with
-# SukiSU-Nova (builtin) + SUSFS + KPM support.
+# SukiSU-Nova (builtin, UAPI 7) + native AVC audit spoof + SUSFS + KPM.
 #
 # Everything is pinned: kernel commit, toolchain build, SukiSU commit.
+# v2.1.0: the old UAPI 6 AVC compatibility shim is intentionally NOT applied.
 # Run from the repository root or anywhere (paths are resolved from this file).
 #
 set -euo pipefail
@@ -22,10 +23,12 @@ CLANG_URL="https://android.googlesource.com/platform/prebuilts/clang/host/linux-
 SUSFS_BRANCH=gki-android13-5.15
 SUSFS_URL="https://gitlab.com/simonpunk/susfs4ksu/-/archive/${SUSFS_BRANCH}/susfs4ksu-${SUSFS_BRANCH}.tar.gz"
 
-SUKISU_URL=https://github.com/SukiSU-Nova/SukiSU-Nova
-SUKISU_REF=4bec532d          # builtin 分支 2026-11-16，本项目验证过的提交
-
+# v2.1.0 migration: UAPI 7 + upstream native AVC audit spoof.
+# Official SukiSU-Nova upstream; commit c776d8ab is the tested builtin snapshot.
+SUKISU_URL=https://git.nya.shirkneko.top:20003/shirkneko/SukiSU.git
+SUKISU_REF=c776d8abddc2e67a4cfed5f2b6acff0f6869ada1   # builtin, UAPI 7, 2026-12-17
 LOCALVERSION="-android13-8-00017-g6a42d5ffa908-ab15936251"
+
 # Reproduce the vendor kernel banner byte-for-byte so `uname` and
 # /proc/version are indistinguishable from the stock image (anti-cheat checks
 # compare them against the ROM baseline and cross-check for spoofing).
@@ -85,10 +88,13 @@ fi
 
 if [ ! -d "$KS/.git" ]; then
   log "clone SukiSU-Nova"
-  git clone --quiet "$SUKISU_URL" "$KS"
+  git clone --quiet --no-checkout "$SUKISU_URL" "$KS"
+else
+  # An older .work/KernelSU may still point at the GitHub mirror (stale builtin).
+  git -C "$KS" remote set-url origin "$SUKISU_URL"
 fi
 log "checkout SukiSU-Nova ${SUKISU_REF}"
-git -C "$KS" fetch --quiet origin || true
+git -C "$KS" fetch --quiet origin "$SUKISU_REF" || git -C "$KS" fetch --quiet origin builtin
 git -C "$KS" checkout -q -f "$SUKISU_REF"
 
 # --------------------------------------------------- 2. KernelSU into tree
@@ -159,9 +165,18 @@ find "$KC" -name '*.rej' -delete
 find "$KC" -name '*.orig' -delete
 grep -q '^obj-$(CONFIG_KSU_SUSFS) += susfs.o' "$KC/fs/Makefile" || die "fs/Makefile has no susfs.o"
 
-# --------------------------------------------------- 4. AVC spoof compat
-log "applying AVC-spoof feature compat patch"
-python3 "$ROOT/build/patch_avc_compat.py" "$KS" "$KC"
+# --------------------------------------- 4. native AVC spoof / UAPI 7 gate
+# v2.1.0 uses the upstream unity-build snapshot and its native feature.
+# Do NOT run the legacy patch_avc_compat.py here: it targets the old
+# policy/feature.c lineage and the old SUSFS AVC path, not this tree.
+log "checking SukiSU-Nova UAPI 7 and native AVC audit spoof"
+grep -q '^#define KERNEL_SU_UAPI_VERSION 7$' "$KS/kernel/include/uapi/supercall.h" || \
+  die "SukiSU-Nova snapshot is not UAPI 7; update SUKISU_REF"
+grep -q '^static bool ksu_avc_spoof_enabled = true;$' "$KS/kernel/feature/avc_spoof.c" || \
+  die "native AVC audit spoof is missing or not enabled by default"
+if grep -Rqs 'KSU_FEATURE_AVC_SPOOF_COMPAT' "$KS/kernel"; then
+  die "legacy AVC compat marker found in the UAPI 7 tree"
+fi
 
 # ------------------------------------------------------------- 5. config
 log "configuring (gki_defconfig + fragment)"

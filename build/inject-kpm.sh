@@ -4,9 +4,11 @@
 # enables KPM.  Requires an Android device with USB debugging (root not needed
 # for the patching itself; adb shell is enough).
 #
-#   ./build/inject-kpm.sh release/boot-vermeer-sukisu-susfs.img [manager.apk]
+#   ./build/inject-kpm.sh release/boot-vermeer-uapi7-avc.img [SukiSU-Nova-v3.0.1.apk]
 #
 # The manager APK is only needed the first time, to extract kptools/kpimg.
+# v2.1.0 release note: KPM must be reinjected for every new kernel Image; use the
+# same kpimg variant as v2.0.0 (see docs/UAPI7.md and docs/KPM.md).
 #
 set -euo pipefail
 

@@ -9,11 +9,13 @@
 
 ## 2. 「AVC 日志伪装」能显示、点不动
 
-先确认内核里是否有 `KSU_FEATURE_AVC_SPOOF`（id `10003`）。SukiSU-Nova 的 `builtin`
-分支没有这个 feature（AVC 伪装走 SUSFS 命令），需要在 `kernel/policy/feature.c` 里补兼容
-handler（本仓库 `build/patch_avc_compat.py`）。
+**v2.1.0 / KernelSU UAPI 7 起**：新版 builtin `c776d8ab` 已原生内置 `KSU_FEATURE_AVC_SPOOF` 与
+`kernel/feature/avc_spoof.c`，默认 `ksu_avc_spoof_enabled = true`，无需补 handler，也不要再运行旧补丁。
+若管理器看不到该 feature，先确认内核为 v2.1.0 且管理器已更新到 v3.0.1；查看启动日志中
+`ksud::cli: command: Feature { command: Check { id: "avc_spoof" } }` 和 `Get avc_spoof`。
 
-补了 handler 之后如果仍然「点不动」，检查读状态的写法：
+下面仅记录 **历史 v2.0.0 / UAPI 6** 的兼容实现排查。当时内置分支没有该 feature（AVC 伪装走 SUSFS 命令），
+需要在 `kernel/policy/feature.c` 补兼容 handler（`build/patch_avc_compat.py`；v2.1.0 不调用）：
 
 ```c
 /* 错：static_branch_unlikely 是跳转标签站点，极性不匹配时永远读到 0 */
@@ -47,7 +49,7 @@ grep -E '^CONFIG_(KSU|KSU_SUSFS|KPM)=' out/.config
 
 ## 4. 内核版本字符串不对 / 模块加载失败
 
-版本字符串必须与原厂完全一致（`5.15.194-android13-8-00019-gf4321180a397-ab15212794`），
+版本字符串必须与原厂完全一致（v2.x / 5.15.197：`5.15.197-android13-8-00017-g6a42d5ffa908-ab15936251`；v1.x / 5.15.194：`5.15.194-android13-8-00019-gf4321180a397-ab15212794`），
 否则 `vendor_dlkm` 的模块会因 vermagic 不匹配拒绝加载。
 
 - 不要在有未提交改动、且带 `.git` 的树上构建，否则 `setlocalversion` 会追加 `-dirty`；

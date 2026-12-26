@@ -18,7 +18,8 @@ OUT_DIR=${OUT_DIR:-"$ROOT/release"}
 mkdir -p "$OUT_DIR"
 
 echo "==> repacking boot.img"
-python3 "$ROOT/tools/repack_boot.py" "$STOCK_BOOT" "$WORK/Image" "$OUT_DIR/boot-vermeer-sukisu-susfs.img"
+BOOT_NAME=${BOOT_NAME:-boot-vermeer-uapi7-avc.img}
+python3 "$ROOT/tools/repack_boot.py" "$STOCK_BOOT" "$WORK/Image" "$OUT_DIR/$BOOT_NAME"
 
 echo "==> staging AnyKernel3"
 AK="$WORK/AnyKernel3"
@@ -30,7 +31,7 @@ cp -f "$ROOT/anykernel3/anykernel.sh" "$AK/anykernel.sh"
 cp -f "$WORK/Image" "$AK/Image"
 chmod 755 "$AK/META-INF/com/google/android/update-binary" "$AK/tools/"*
 
-ZIP="$OUT_DIR/AnyKernel3-vermeer-sukisu-susfs.zip"
+ZIP="$OUT_DIR/${ZIP_NAME:-AnyKernel3-vermeer-uapi7-avc.zip}"
 rm -f "$ZIP"
 ( cd "$AK" && zip -r9 "$ZIP" . -x '.git*' >/dev/null )
 
